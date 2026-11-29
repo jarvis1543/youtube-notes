@@ -1,0 +1,994 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- yn-lock:start -->
+<style id="yn-lock">html{display:none !important}</style>
+<script>
+(function(){
+  var ok = false;
+  try { ok = localStorage.getItem('yn-unlock') === "0ae0086b8105aef35e25d0e2067cd69300646d3c0e31981f80c62860117bad90"; } catch (e) {}
+  if (ok) { var s = document.getElementById('yn-lock'); s.parentNode.removeChild(s); return; }
+  location.replace(new URL('../', location.href).pathname + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+})();
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  document.addEventListener('keydown', function(e){
+    var c = e.code, mod = e.ctrlKey || e.metaKey;
+    if (e.key === 'F12' ||
+        (mod && e.shiftKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC')) ||
+        (e.metaKey && e.altKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC' || c === 'KeyU')) ||
+        (mod && c === 'KeyU')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
+</script>
+<!-- yn-lock:end -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Give Me 10 Minutes and I&#x27;ll Make Claude Code 100x Smarter</title>
+<link rel="stylesheet" media="(prefers-color-scheme: light)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<link rel="stylesheet" media="(prefers-color-scheme: dark)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+  :root{
+    --bg:#fff; --surface:#f9fafb; --surface-2:#f2f4f6;
+    --text:#191f28; --text-sub:#4e5968; --text-mute:#8b95a1;
+    --line:#e5e8eb; --brand:#3182f6; --brand-soft:#e8f3ff;
+    --warn:#ff8a00; --warn-soft:#fff4e6;
+    --info:#00b8a9; --info-soft:#e4f8f6;
+    --ok:#03b26c; --ok-soft:#e5f8ef; --danger:#f04452; --danger-soft:#feeced;
+    /* 그림 범주색: 같은 대상(단계, 역할, 종류)은 문서 전체에서 같은 색 */
+    --c1:#c9e2ff; --c2:#ffe0b3; --c3:#c8f0d8; --c4:#f6d0f0; --c5:#fff1a8; --c6:#d9d4ff;
+    --radius:16px; --maxw:760px; --tocw:232px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#17171c; --surface:#1e1e24; --surface-2:#26262e;
+      --text:#eaeaef; --text-sub:#b0b8c1; --text-mute:#8b95a1;
+      --line:#2e2e38; --brand:#5b9dff; --brand-soft:#1b2a44;
+      --warn:#ffab4a; --warn-soft:#3a2a13;
+      --info:#4fd6c8; --info-soft:#123330;
+      --ok:#3fd68f; --ok-soft:#12301f; --danger:#ff6b76; --danger-soft:#3a1a1d;
+      --c1:#1f3d63; --c2:#5a3d12; --c3:#1c4a30; --c4:#4f2449; --c5:#4d4513; --c6:#352f66;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",
+      "Noto Sans KR","Segoe UI",Roboto,sans-serif;
+    font-size:17px; line-height:1.75; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px 96px}
+  a{color:var(--brand); text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ── 머리말 ─────────────────────────────────────────── */
+  header{padding:56px 0 28px; border-bottom:1px solid var(--line)}
+  header h1{margin:0 0 12px; font-size:34px; line-height:1.35; letter-spacing:-.03em}
+  .lede{margin:0 0 20px; font-size:18px; color:var(--text-sub)}
+  .meta{display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    font-size:14px; color:var(--text-mute)}
+  .meta .dot{opacity:.4}
+  .src-btn{display:inline-flex; align-items:center; gap:6px; margin-top:16px;
+    padding:10px 16px; border-radius:999px; background:var(--brand-soft);
+    color:var(--brand); font-size:14px; font-weight:600}
+  .src-btn:hover{text-decoration:none; filter:brightness(.97)}
+
+  /* ── 핵심 요약 ──────────────────────────────────────── */
+  .keypoints{margin:32px 0; padding:24px 26px; background:var(--surface);
+    border-radius:var(--radius)}
+  .keypoints h2{margin:0 0 14px; font-size:15px; font-weight:700; color:var(--brand);
+    letter-spacing:.02em}
+  .keypoints ol{margin:0; padding-left:20px}
+  .keypoints li{margin:8px 0; color:var(--text-sub)}
+  .keypoints li strong{color:var(--text)}
+
+  /* ── 목차 ──────────────────────────────────────────── */
+  /* 좁은 화면: 머리말 아래 상자. 넓은 화면(1100px+): 본문 오른쪽에 떠 있고,
+     지금 읽는 절이 파란색으로 표시돼요. */
+  nav.toc{margin:0 0 40px; padding:20px 24px; border:1px solid var(--line);
+    border-radius:var(--radius)}
+  nav.toc h2{margin:0 0 10px; font-size:14px; color:var(--text-mute); font-weight:600}
+  nav.toc ol{margin:0; padding-left:20px}
+  nav.toc li{margin:4px 0; font-size:15px}
+  nav.toc a{display:block; padding:3px 10px; margin-left:-10px; border-radius:8px;
+    color:var(--text-sub); line-height:1.5; transition:background .15s, color .15s}
+  nav.toc a:hover{text-decoration:none; color:var(--text)}
+  nav.toc a.active{color:var(--brand); font-weight:700; background:var(--brand-soft)}
+  @media (min-width:1100px){
+    .wrap{margin-left:max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2))}
+    nav.toc{position:fixed; z-index:20; top:72px; width:var(--tocw);
+      left:calc(max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2)) + var(--maxw) + 28px);
+      max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain;
+      margin:0; padding:14px 10px 14px 14px; background:var(--bg); scrollbar-width:thin}
+    nav.toc h2{margin-bottom:6px; font-size:13px}
+    nav.toc ol{list-style:none; padding:0}
+    nav.toc li{margin:1px 0; font-size:14px}
+    nav.toc a{margin-left:0; border-left:2px solid transparent; border-radius:0 8px 8px 0}
+    nav.toc a.active{border-left-color:var(--brand)}
+  }
+
+  /* ── 본문 ──────────────────────────────────────────── */
+  section{padding-top:16px; margin-bottom:44px; scroll-margin-top:24px}
+  section h2{margin:0 0 6px; font-size:25px; line-height:1.4; letter-spacing:-.02em}
+  section h3{margin:32px 0 6px; font-size:19px; letter-spacing:-.02em}
+  p{margin:14px 0}
+  ul,ol{padding-left:22px}
+  li{margin:6px 0}
+  strong{font-weight:700}
+
+  .stamp{display:inline-block; margin-bottom:14px; padding:3px 10px; border-radius:8px;
+    background:var(--surface-2); color:var(--text-mute);
+    font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums}
+  a.stamp:hover{background:var(--brand-soft); color:var(--brand); text-decoration:none}
+
+  :target{scroll-margin-top:24px}
+  li:target,.hit{background:var(--brand-soft); border-radius:8px; transition:background .6s}
+  .tail li.hit{padding-inline:8px; margin-inline:-8px}
+  /* 단어집·출처로 건너뛴 뒤 읽던 자리로 돌아가는 버튼 */
+  #jump-back{position:fixed; z-index:40; left:50%; transform:translateX(-50%);
+    bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+    padding:11px 18px; border:0; border-radius:999px; background:var(--brand); color:#fff;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer; touch-action:manipulation;
+    box-shadow:0 8px 24px rgba(0,0,0,.22)}
+
+  /* ── 그림 ──────────────────────────────────────────── */
+  figure{margin:28px 0}
+  figure img{width:100%; height:auto; display:block; border-radius:12px;
+    border:1px solid var(--line); background:var(--surface)}
+  figcaption{margin-top:10px; font-size:14px; color:var(--text-mute); line-height:1.6}
+  figcaption a{color:var(--text-mute); text-decoration:underline; text-underline-offset:3px}
+
+  /* ── 표 ────────────────────────────────────────────── */
+  .table-scroll{margin:26px 0; overflow-x:auto; -webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse; width:100%; min-width:460px; font-size:15.5px}
+  th,td{padding:13px 14px; text-align:left; border-bottom:1px solid var(--line);
+    vertical-align:top}
+  thead th{background:var(--surface); font-size:14px; color:var(--text-sub);
+    font-weight:700; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  /* 화면보다 긴 표: 머리글이 읽는 동안 화면 위에 따라붙어요 (스크립트가 복제해서 띄워요) */
+  .thead-float{position:fixed; z-index:30; top:env(safe-area-inset-top, 0px); overflow:hidden;
+    background:var(--bg); box-shadow:0 4px 10px -4px rgba(0,0,0,.25)}
+  .thead-float table{min-width:0; table-layout:fixed; margin:0}
+  .thead-float th{box-sizing:border-box}
+  td code{font-size:13.5px}
+
+  /* ── 용어 팝업 ─────────────────────────────────────── */
+  /* 탭·클릭하면 카드가 고정돼요. 마우스는 올리기만 해도 미리 보여요. */
+  .term{border-bottom:1.5px dotted var(--brand); color:inherit; cursor:pointer;
+    background:none; border-radius:2px}
+  .term:hover,.term.open{background:var(--brand-soft)}
+  .term:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
+  #tip{position:fixed; z-index:50; width:max-content; max-width:min(360px, calc(100vw - 24px));
+    padding:14px 16px; background:var(--bg); color:var(--text);
+    border:1px solid var(--line); border-radius:14px;
+    font-size:14.5px; line-height:1.65; letter-spacing:-.01em;
+    box-shadow:0 10px 32px rgba(0,0,0,.18); opacity:0; visibility:hidden;
+    transition:opacity .12s ease}
+  #tip.on{opacity:1; visibility:visible}
+  #tip .tt{display:block; font-weight:700; font-size:15.5px}
+  #tip .te{display:block; margin-bottom:6px; font-size:12.5px; color:var(--text-mute)}
+  #tip .go{display:inline-block; margin-top:8px; font-size:13px; font-weight:600}
+
+  /* ── 박스 두 종류 ───────────────────────────────────
+     .more — 영상에 없던 내용을 바깥 출처에서 가져온 것 (출처 링크 필수)
+     .note — 문서를 읽는 데 필요한 안내 (재구성 영상 등, 출처 없음) */
+  aside{margin:26px 0; padding:20px 22px; border-radius:var(--radius)}
+  aside .tag{display:block; margin-bottom:8px; font-size:13px; font-weight:700}
+  aside p{margin:8px 0}
+  aside p:last-child{margin-bottom:0}
+  aside .cite{font-size:13.5px; color:var(--text-sub)}
+  aside.more{background:var(--warn-soft)}
+  aside.more .tag{color:var(--warn)}
+  aside.note{background:var(--info-soft)}
+  aside.note .tag{color:var(--info)}
+  aside .table-scroll{margin:12px 0 0}
+  aside table{min-width:320px; font-size:14.5px}
+  aside th,aside td{padding:9px 12px}
+
+  /* ── 직접 그린 그림 ────────────────────────────────── */
+  figure.diagram{padding:20px; border:1px solid var(--line); border-radius:12px;
+    background:var(--surface); overflow-x:auto}
+  /* 글자 크기는 svg 에 두고 text 가 물려받아요. 그래야 text 의 font-size 속성이 이겨요. */
+  figure.diagram svg{display:block; width:100%; height:auto; min-width:460px;
+    color:var(--text); font-family:inherit; font-size:13px}
+  figure.diagram svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  figure.diagram svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:1.5}
+  figure.diagram svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  figure.diagram svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  figure.diagram svg text{fill:var(--text)}
+  figure.diagram svg text.sub{fill:var(--text-mute); font-size:11.5px}
+  figure.diagram svg text.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace; font-size:12px}
+  /* 범주색: .c1~.c6 은 칸·막대를 칠해요 */
+  svg .c1{fill:var(--c1)} svg .c2{fill:var(--c2)} svg .c3{fill:var(--c3)}
+  svg .c4{fill:var(--c4)} svg .c5{fill:var(--c5)} svg .c6{fill:var(--c6)}
+  svg .cell{stroke:var(--text-mute); stroke-width:1}
+  svg .ok{fill:var(--ok-soft); stroke:var(--ok); stroke-width:1.5}
+  svg .bad{fill:var(--danger-soft); stroke:var(--danger); stroke-width:1.5}
+  svg .ring{fill:none; stroke:var(--brand); stroke-width:2; stroke-dasharray:5 4}
+  svg .dim{opacity:.35}
+  svg .axis{stroke:var(--line); stroke-width:1}
+  svg marker path{fill:var(--text-mute); stroke:none}
+  svg .bar{fill:var(--brand)} svg .bar.alt{fill:var(--warn)}
+  figure.diagram pre.mermaid{margin:0; padding:0; border:0; background:none; text-align:center}
+
+  /* ── 직접 돌려 보기 (explore) ───────────────────────────
+     controls(버튼·슬라이더) · legend · stage(svg) · readout(현재 값·이벤트 로그) */
+  .explore{margin:28px 0; padding:18px; border:1px solid var(--line); border-radius:var(--radius);
+    background:var(--surface)}
+  .explore > .tag{display:block; margin-bottom:10px; font-size:13px; font-weight:700; color:var(--brand)}
+  .explore .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px}
+  .explore button{padding:8px 14px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); color:var(--text); font:inherit; font-size:14.5px; cursor:pointer;
+    touch-action:manipulation}
+  .explore button.primary{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600}
+  .explore button:disabled{opacity:.45; cursor:default}
+  .explore label{display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text-sub)}
+  .explore input[type=range]{width:min(220px, 60vw); accent-color:var(--brand)}
+  .explore output,.explore .val{font-variant-numeric:tabular-nums; font-weight:700; color:var(--text)}
+  .explore .legend{display:flex; flex-wrap:wrap; gap:6px 14px; margin:0 0 10px; font-size:13px; color:var(--text-sub)}
+  .explore .legend i{display:inline-block; width:12px; height:12px; margin-right:5px; border-radius:3px;
+    vertical-align:-1px; border:1px solid var(--text-mute)}
+  .explore .stage{display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:14px}
+  .explore .stage > *{min-width:0}
+  .explore svg{display:block; width:100%; height:auto; color:var(--text); font-family:inherit; font-size:13px}
+  .explore svg text{fill:var(--text)}
+  .explore svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  .explore svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:2}
+  .explore svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  .explore svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  .explore .readout{font-size:14px; color:var(--text-sub)}
+  .explore .events{max-height:220px; overflow:auto; margin:0; padding:10px 12px; list-style:none;
+    background:var(--bg); border:1px solid var(--line); border-radius:10px;
+    font-size:13px; line-height:1.55}
+  .explore .events li{margin:2px 0}
+  .explore .try{margin:14px 0 0; padding:12px 14px; background:var(--bg); border-radius:12px; font-size:15px}
+  .explore .try b{display:block; margin-bottom:4px; color:var(--brand); font-size:13px}
+  .explore .try ol{margin:0; padding-left:20px}
+  @media (max-width:640px){ .explore .stage{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ .explore *{transition:none!important; animation:none!important} }
+
+  /* ── 따라 하기 단계 · 체크리스트 ─────────────────────── */
+  ol.steps{list-style:none; counter-reset:step; padding:0; margin:20px 0}
+  ol.steps > li{counter-increment:step; position:relative; margin:0 0 14px; padding:14px 16px 14px 56px;
+    background:var(--surface); border-radius:12px}
+  ol.steps > li::before{content:counter(step); position:absolute; left:16px; top:14px; width:28px; height:28px;
+    border-radius:50%; background:var(--brand); color:#fff; font-weight:700; font-size:14px;
+    display:flex; align-items:center; justify-content:center}
+  ol.steps .done{display:block; margin-top:6px; font-size:14px; color:var(--text-mute)}
+  ol.steps .done::before{content:"확인 · "; font-weight:700; color:var(--info)}
+  ul.checklist{list-style:none; padding:0}
+  ul.checklist li{position:relative; padding-left:30px; margin:10px 0}
+  ul.checklist li::before{content:""; position:absolute; left:2px; top:6px; width:16px; height:16px;
+    border:2px solid var(--brand); border-radius:4px}
+
+  /* ── 단어집 ─────────────────────────────────────────── */
+  .g-filter{width:100%; margin:0 0 12px; padding:10px 14px; border:1px solid var(--line);
+    border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:15px}
+  dl.glossary{margin:0}
+  dl.glossary .g{padding:12px 4px; border-bottom:1px solid var(--line); scroll-margin-top:24px}
+  dl.glossary .g:target{background:var(--brand-soft); border-radius:8px; padding-inline:12px}
+  dl.glossary dt{font-weight:700}
+  dl.glossary dt .en{margin-left:8px; font-weight:400; font-size:13px; color:var(--text-mute)}
+  dl.glossary dd{margin:4px 0 0; font-size:15px; color:var(--text-sub)}
+
+  /* ── 인용 ──────────────────────────────────────────── */
+  blockquote{margin:24px 0; padding:4px 0 4px 18px; border-left:3px solid var(--line);
+    color:var(--text-sub)}
+  blockquote p{margin:6px 0}
+  blockquote cite{display:block; margin-top:8px; font-size:13.5px; color:var(--text-mute);
+    font-style:normal}
+
+  /* ── 코드 ──────────────────────────────────────────── */
+  code{padding:2px 6px; border-radius:6px; background:var(--surface-2);
+    font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,Consolas,monospace;
+    font-size:.88em}
+  pre{margin:22px 0; padding:18px 20px; border-radius:12px; background:var(--surface);
+    border:1px solid var(--line); overflow-x:auto; line-height:1.6}
+  pre code{padding:0; background:none; font-size:14px}
+  pre code.hljs{padding:0; background:none}
+
+  /* ── 꼬리말 ────────────────────────────────────────── */
+  .tail{margin-top:56px; padding-top:32px; border-top:1px solid var(--line)}
+  .tail h2{font-size:20px; margin:0 0 14px}
+  .tail + .tail{margin-top:40px}
+  .tail ol{padding-left:20px}
+  .tail li{margin:10px 0; font-size:15px; color:var(--text-sub); scroll-margin-top:24px}
+  footer{margin-top:48px; padding-top:24px; border-top:1px solid var(--line);
+    font-size:13.5px; color:var(--text-mute)}
+
+  @media (max-width:640px){
+    body{font-size:16px}
+    header{padding-top:36px}
+    header h1{font-size:27px}
+    section h2{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Give Me 10 Minutes and I&#x27;ll Make Claude Code 100x Smarter</h1>
+  <p class="lede">긴 프롬프트 대신 브리프, 점검 기준, 작은 파일, 스킬, effort로 Claude Code를 쓰는 법이에요</p>
+  <div class="meta">
+    <span>Eric Tech</span><span class="dot">·</span>
+    <span>영상 09:58</span><span class="dot">·</span>
+    <span>읽는 데 약 14분</span>
+  </div>
+  <a class="src-btn" href="https://www.youtube.com/watch?v=Jz4QT0vH-MU" target="_blank" rel="noopener">
+    원본 영상 보러 가기 →
+  </a>
+</header>
+
+<div class="keypoints">
+  <h2>핵심만 먼저</h2>
+  <ol>
+    <li>Claude에게는 동료에게 하듯 세 가지만 전하면 돼요. 무엇을 원하는지, 얼마나 애쓸지, 제대로 했는지 어떻게 확인할지.</li>
+    <li>목표는 한 줄로 던지지 말고 일곱 칸 브리프로 주세요. 끝에 '네 작업 확인해' 대신 통과·실패로 답이 나오는 점검 기준을 붙여요.</li>
+    <li><code>CLAUDE.md</code>는 200줄 아래의 지도로 쓰고, 말투·고객·상품은 작은 파일로 나눠요. 같은 사실은 한 곳에만 둬요.</li>
+    <li>잘 끝난 작업은 '방금 한 걸 <span class="term" data-term="스킬" data-en="Skill" data-desc="한 가지 일을 위한 지시를 SKILL.md가 든 폴더로 저장한 거예요. 평소엔 쉬고 있다가 그 일이 생길 때만 Claude가 불러와요." data-g="4">스킬</span>로 만들어 줘'로 저장하고, 틀릴 때마다 고친 내용을 스킬에 다시 넣어요.</li>
+    <li><span class="term" data-term="effort" data-en="Effort level" data-desc="Claude가 답하기 전에 얼마나 깊이 생각할지 정하는 설정이에요. 낮을수록 빠르고 싸고, 높을수록 더 많이 확인하지만 대신 정하는 것도 늘어나요." data-g="5">effort</span>는 일마다 골라요. low로 만들고 high로 검증하고, 일을 바꿀 땐 /clear로 새로 시작해요.</li>
+  </ol>
+</div>
+
+<nav class="toc">
+  <h2>목차</h2>
+  <ol>
+    <li><a href="#s1">긴 프롬프트 대신 세 가지</a></li>
+    <li><a href="#s2">일곱 칸 브리프와 통과·실패 점검</a></li>
+    <li><a href="#s3">CLAUDE.md는 작은 지도로</a></li>
+    <li><a href="#s4">잘된 작업은 스킬로</a></li>
+    <li><a href="#s5">effort는 일마다, 대화는 짧게</a></li>
+    <li><a href="#corrections">자막 표기 바로잡기</a></li>
+    <li><a href="#glossary">이 글에 나온 용어</a></li>
+    <li><a href="#sources">참고한 곳</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="s1">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=0s" target="_blank" rel="noopener">00:00</a>
+  <h2>긴 프롬프트 대신 세 가지</h2>
+<p>흔한 프롬프트는 "너는 20년 경력의 세계적인 카피라이터야"로 시작하고, 번호 매긴 단계를 길게 늘어놓아요. 그런데도 결과는 뻔하게 나와요. 영상은 이 장면에서 출발해요.</p>
+<p>Claude Code를 만든 Boris Cherny의 실제 프롬프트는 훨씬 가벼워요. 팟캐스트 에피소드가 '정말 좋다'고 말하고, '수채화 느낌을 더해 봐' 정도를 덧붙여요. 그가 2026년 10월 6일 X에 올린 글이 아래 화면이에요. 맨 아래 번호 세 줄이 이 영상 전체의 뼈대예요.</p>
+<figure>
+  <img src="assets/frame-0203.webp" alt="Boris Cherny의 X 게시물. 동료에게 말하듯 Claude에게 말하라는 문장과, 모델에게 전할 세 가지(무엇을 원하는지, 얼마나 애쓸지, 어떻게 확인할지) 목록">
+  <figcaption>
+    무엇을 원하는지, 얼마나 애쓸지, 제대로 했는지 어떻게 확인할지. 이 세 가지만 전하면 된다는 게 요지예요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=123s" target="_blank" rel="noopener">영상 02:03에서 보기</a>
+  </figcaption>
+</figure>
+<blockquote>
+  <p>Talk to Claude the way you would a coworker. There's no secret to prompting.</p>
+  <p>동료에게 말하듯 Claude에게 말하세요. 프롬프트에 비밀은 없어요.</p>
+  <cite>— Boris Cherny의 X 게시물 (영상 00:32)</cite>
+</blockquote>
+<p>다음 날 Business Insider가 이 글을 기사로 냈어요. 그리고 Anthropic도 자기 도구에 같은 일을 했어요. 아래 화면의 노란 줄이 그 대목이에요. 사용자가 입력하기 전에 Claude Code가 먼저 읽는 <span class="term" data-term="시스템 프롬프트" data-en="System prompt" data-desc="사용자가 입력하기 전에 Claude Code가 먼저 읽는 내장 지시문이에요. 길수록 모델을 더 묶어 둘 수 있어서, Anthropic은 최신 모델용으로 크게 줄였어요." data-g="1">시스템 프롬프트</span>를 80% 넘게 지웠는데, 코딩 평가에서 측정할 만한 손실이 없었다고 해요.</p>
+<figure>
+  <img src="assets/frame-0056.webp" alt="Anthropic 글의 한 단락. We removed over 80% of Claude Code's system prompt 와 with no measurable loss on our coding evaluations 부분이 노랗게 칠해져 있음">
+  <figcaption>
+    지운 대상은 Claude Opus 5, Claude Fable 5 같은 최신 모델용 시스템 프롬프트예요. 문장 안에 그 범위가 적혀 있어요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=56s" target="_blank" rel="noopener">영상 00:56에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>이 문장은 Anthropic의 Thariq Shihipar가 2026년 7월 24일 claude.dev 블로그에 쓴 'The new rules of context engineering for Claude 5 generation models'에 나와요. 80%라는 숫자는 Anthropic이 자체 코딩 평가로 잰 값이고, 대상도 'Claude Opus 5, Claude Fable 5 같은 모델'로 한정돼 있어요. 같은 글은 새 규칙으로 판단을 맡기기, 점진적으로 보여 주기, 자동 메모리 같은 여섯 가지를 들어요.</p>
+  <p class="cite">출처: <a href="https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/" target="_blank" rel="noopener">claude.dev — The new rules of context engineering for Claude 5 generation models</a></p>
+</aside>
+<p>그럼 긴 프롬프트 자리는 무엇이 채울까요? 영상은 다섯 가지를 차례로 다뤄요. 브리프 주기, 점검 기준 주기, 나를 알게 하기, 작업을 스킬로 만들기, 사용량 아끼기예요. 역할 지정이나 '카피라이터' 문장은 빠져요.</p>
+<p>Andrej Karpathy도 같은 말을 해요. 영상은 그를 OpenAI 공동 창업자이자 올해 Anthropic에 합류한 사람으로 소개해요. 아래 Hacker News 댓글에서 칠해진 두 곳이 요점이에요. 프롬프트가 점점 '짧고 멍청해진다', 너무 많이 주면 모델을 가둬 버린다.</p>
+<figure>
+  <img src="assets/frame-0223.webp" alt="Hacker News의 karpathy 댓글. shorter and dumber 와 if you give it too much, you're constraining the model 부분이 노랗게 칠해져 있음">
+  <figcaption>
+    모델이 알아서 했을 방식이 더 나았을 때, 긴 요구 사항은 오히려 방해가 된다는 얘기예요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=143s" target="_blank" rel="noopener">영상 02:23에서 보기</a>
+  </figcaption>
+</figure>
+<h3>짧게, 하지만 모호하지 않게</h3>
+<p>짧다는 게 모호하다는 뜻은 아니에요. 영상은 Claude에게 줄 수 있는 지시를 두 갈래로 나눠요. 아래 화면의 왼쪽이 SOP(Standard Operating Procedure), 오른쪽이 목표예요.</p>
+<figure>
+  <img src="assets/frame-0233.webp" alt="Claude 아이콘에서 두 갈래로 나뉘는 그림. 왼쪽 칸은 번호 목록 아이콘과 SOP, 오른쪽 칸은 깃발 아이콘과 Goal">
+  <figcaption>
+    이미 원하는 방식이 있으면 SOP, 도착점만 정하고 길은 맡기려면 목표예요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=153s" target="_blank" rel="noopener">영상 02:33에서 보기</a>
+  </figcaption>
+</figure>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>지시 종류</th><th>무엇을 주나요</th><th>영상의 예</th></tr></thead>
+    <tbody>
+      <tr><td>SOP</td><td>원하는 방식을 이미 알 때, 정확한 단계를 순서대로</td><td>팀의 송장 발송 방식, 릴리스 절차</td></tr>
+      <tr><td>목표</td><td>도착점만 말하고 경로는 Claude가 찾게</td><td>로그인 버그 고치기, 고객 제안서 쓰기</td></tr>
+    </tbody>
+  </table>
+</div>
+</section>
+
+<section id="s2">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=166s" target="_blank" rel="noopener">02:46</a>
+  <h2>일곱 칸 브리프와 통과·실패 점검</h2>
+<p>목표를 줄 때 대부분은 한 문장으로 끝내요. "로그인 버그 고쳐 줘", "이 고객에게 줄 제안서 써 줘". 그러고 나서 결과가 뻔하다고 의아해해요. 영상은 목표를 제대로 된 브리프로 만들라고 해요. 아래 화면의 Brief 문서에 일곱 칸이 모두 채워져 있어요.</p>
+<figure>
+  <img src="assets/frame-0330.webp" alt="Brief.docx 문서에 체크 표시된 일곱 항목. What + why, Quality bar, Tools to use, Change the plan, The check, Where it goes, Goal again">
+  <figcaption>
+    다섯 번째 칸 The check가 다음에 따로 다루는 점검 기준이에요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=210s" target="_blank" rel="noopener">영상 03:30에서 보기</a>
+  </figcaption>
+</figure>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>칸</th><th>화면 표기</th><th>무엇을 쓰나요</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>What + why</td><td>원하는 것과 이유. 실제 숫자와 함께</td></tr>
+      <tr><td>2</td><td>Quality bar</td><td>'아주 잘했다'가 어떤 모습인지. 가능하면 마음에 드는 예시 몇 개</td></tr>
+      <tr><td>3</td><td>Tools to use</td><td>쓸 도구, 그리고 더 찾아봐도 된다는 허락</td></tr>
+      <tr><td>4</td><td>Change the plan</td><td>계획을 바꿔도 된다는 자유</td></tr>
+      <tr><td>5</td><td>The check</td><td>제대로 했는지 확인할 기준</td></tr>
+      <tr><td>6</td><td>Where it goes</td><td>결과물을 둘 곳</td></tr>
+      <tr><td>7</td><td>Goal again</td><td>목표를 다시 한 문장으로</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>이걸 다 손으로 칠 필요는 없어요. Claude에게 나를 인터뷰해 달라고 하고, 시작 전에 계획을 먼저 보여 달라고 하면 돼요.</p>
+<h3>'네 작업 확인해'는 그만</h3>
+<p>오랫동안 프롬프트 끝에 'check your work'를 붙이라는 조언이 있었어요. 영상은 이 습관부터 버리라고 해요. 아래 Claude Platform Docs 화면에서 노랗게 칠한 문장이 근거예요. Claude Opus 5는 예외로, 시키지 않아도 자기 작업을 잘 검토한다는 내용이에요.</p>
+<figure>
+  <img src="assets/frame-0342.webp" alt="Claude Platform Docs의 Ask Claude to self-check 항목. Claude Opus 5 is the exception: it verifies its own work 부분이 노랗게 칠해져 있음">
+  <figcaption>
+    검증 문장을 더 붙이면 과하게 검토하느라 <span class="term" data-term="토큰" data-en="Token" data-desc="모델이 글을 읽고 쓰는 작은 조각이에요. 사용량과 비용이 이 단위로 계산되니, 쓸데없는 검증 문장도 토큰을 써요." data-g="2">토큰</span>만 쓰고 답은 나아지지 않는다는 게 영상의 설명이에요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=222s" target="_blank" rel="noopener">영상 03:42에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>문서의 원래 문장은 '스스로 검토하게 하라'는 조언이 먼저예요. 프롬프트 끝에 '끝내기 전에 [기준]에 맞는지 확인해'를 붙이면 특히 코딩과 수학에서 오류를 잘 잡는다고 해요. Claude Opus 5만 예외로 두고, 이 모델에서는 그런 문장을 지우라고 해요.</p>
+  <p>그러니 '검증 문장을 빼라'는 건 Opus 5에 해당하는 얘기예요. 다른 모델을 쓴다면 문서는 여전히 자기 검토 문장을 권해요. 영상 속 데모 화면 아래쪽 모델 표시는 Opus 5.5예요.</p>
+  <p class="cite">출처: <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices" target="_blank" rel="noopener">Claude Platform Docs — Prompting best practices</a></p>
+</aside>
+<h3>통과·실패로 답이 나오는 점검</h3>
+<p>그럼 그 자리에 무엇을 넣을까요? 영상은 Claude Code 문서의 한 줄을 옮겨요. Claude가 직접 돌려 볼 수 있고, 통과·실패로 답이 나오는 걸 주라는 거예요. 개발자에겐 테스트, 즉 코드를 확인하는 작은 코드예요. 사업을 한다면 짧은 예/아니요 목록이에요.</p>
+<p>아래 체크리스트가 사업 쪽 예예요. 주간 보고서는 '모든 숫자가 원본에도 있나?', 고객 메일은 '150단어 이하인가?'에 예가 체크돼 있어요. 세 번째 줄 '전문적인가?'는 줄이 그어져 있어요. 예/아니요로 깔끔하게 갈리지 않으니 기준이 못 된다는 뜻이에요.</p>
+<figure>
+  <img src="assets/frame-0415.webp" alt="checklist.md 화면. Weekly report 아래 Every number in the source? 와 Client emails 아래 Under 150 words? 는 Yes에 체크, Is it professional? 은 빨간 줄로 지워져 있음">
+  <figcaption>
+    점검 항목은 누가 봐도 예/아니요가 같게 나와야 해요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=255s" target="_blank" rel="noopener">영상 04:15에서 보기</a>
+  </figcaption>
+</figure>
+<p>기준을 정했으면 "보여 주기 전에 각 줄을 통과/실패로 표시하고 근거를 달아"라고 말해요. 아래 화면에서 Claude는 '150단어 이하'는 Pass, '날짜가 왜 바뀌었는지 말하나'는 Fail로 표시하고 각각 근거를 붙였어요.</p>
+<figure>
+  <img src="assets/frame-0422.webp" alt="Client email 대화. 사용자가 Before you show me, mark each line pass or fail, with the evidence 라고 쓰고, Claude가 Pass: Under 150 words, Fail: Says why the date moved 를 근거와 함께 보여 줌">
+  <figcaption>
+    Fail 한 줄이 바로 고칠 곳이에요. 근거가 붙어 있어서 왜 실패인지도 보여요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=262s" target="_blank" rel="noopener">영상 04:22에서 보기</a>
+  </figcaption>
+</figure>
+<p>문서의 요령이 하나 더 있어요. <span class="term" data-term="두 번째 세션" data-en="Second session" data-desc="같은 작업을 다른 대화창에서 검토하게 하는 방법이에요. 첫 세션의 추론을 보지 않았으니 새 눈으로 볼 수 있어요." data-g="7">두 번째 세션</span>을 열어 작업을 검토하게 하는 거예요. 아래 문서 화면의 첫 문장이 그 내용이에요. 개발자에겐 코드 리뷰, 사장님에겐 제안서를 한 번 더 읽어 보는 일이에요. 두 번째 세션은 첫 세션의 추론을 본 적이 없어서, 회의에 없던 새 눈처럼 봐요.</p>
+<figure>
+  <img src="assets/frame-0424.webp" alt="Claude Code Docs의 Best practices 페이지. A second session is also the easiest independent reviewer you can get 으로 시작하는 단락">
+  <figcaption>
+    한 세션이 만들고 다른 세션이 검토한 뒤, 찾은 문제를 첫 세션에 붙여 넣는 흐름이에요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=264s" target="_blank" rel="noopener">영상 04:24에서 보기</a>
+  </figcaption>
+</figure>
+</section>
+
+<section id="s3">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=276s" target="_blank" rel="noopener">04:36</a>
+  <h2>CLAUDE.md는 작은 지도로</h2>
+<p>이제 Claude가 나를 알게 해서 매번 나를 설명하지 않아도 되게 할 차례예요. 영상은 이 부분이 Claude Code에서 가장 잘 된다고 해요. Claude 데스크톱 앱에서는 Code 탭이에요.</p>
+<p>Claude Code는 세션을 시작할 때마다 <code>CLAUDE.md</code>라는 평범한 텍스트 파일을 읽어요. 많은 사람이 여기에 모든 규칙을 밀어 넣어요. 아래 화면이 그런 파일이에요. 거의 한 줄 걸러 <code>IMPORTANT</code>와 <code>NEVER</code>가 노랗게 붙어 있어요.</p>
+<figure>
+  <img src="assets/frame-0500.webp" alt="CLAUDE.md 파일 10~24행. IMPORTANT와 NEVER가 노랗게 강조된 규칙이 줄마다 반복됨">
+  <figcaption>
+    이렇게 대문자를 쌓아도 규칙이 더 잘 지켜지지 않아요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=300s" target="_blank" rel="noopener">영상 05:00에서 보기</a>
+  </figcaption>
+</figure>
+<p>80% 삭제와 같은 교훈이 여기도 통해요. 영상에 따르면 대문자는 Claude가 규칙을 과하게 적용하게 만들 뿐이에요. 그리고 파일은 200줄 아래로 유지하라고 해요. 아래 문서 화면 첫 항목 Size가 그 기준이에요.</p>
+<figure>
+  <img src="assets/frame-0508.webp" alt="Claude Code Docs의 How Claude remembers your project 페이지. Size: target under 200 lines per CLAUDE.md file 로 시작하는 항목과 Structure, Consistency 항목">
+  <figcaption>
+    길수록 맥락을 더 먹고, 지시를 덜 따르게 된다는 게 문서의 설명이에요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=308s" target="_blank" rel="noopener">영상 05:08에서 보기</a>
+  </figcaption>
+</figure>
+<h3>지도처럼 쓰기</h3>
+<p>영상은 <code>CLAUDE.md</code>를 지도처럼 쓰라고 해요. 저장소라면 빌드·테스트 명령과 무엇이 어디 있는지를 적어요. 사업이라면 몇 줄만 두고, 나의 각 부분마다 작은 파일을 하나씩 둬요. 아래 그림처럼 말투, 고객, 상품을 따로 나누는 식이에요.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 220" role="img" aria-label="몇 줄짜리 CLAUDE.md가 voice.md, audience.md, offer.md 세 파일을 가리키고, voice.md는 내 이름으로 글을 쓸 때만 읽힘">
+    <defs><marker id="arrow-map" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+    <g id="fig-map"></g>
+  </svg>
+  <figcaption>CLAUDE.md는 어디에 뭐가 있는지만 알려 줘요. Claude는 내 이름으로 글을 쓸 때 voice 파일을 꺼내 보고, 다른 일에서는 건드리지 않아요.</figcaption>
+</figure>
+<p>같은 사실은 한 곳에만 두라는 말도 덧붙여요. 아래 화면에는 Price가 붙은 파일이 다섯 개 있고, 가운데 <code>shop.md</code>에 빨간 X가 떠 있어요. 같은 가격이 메모 다섯 곳에 있으면 언젠가 하나가 틀리고, Claude는 그 틀린 값을 아주 자신 있게 쓴다는 거예요.</p>
+<figure>
+  <img src="assets/frame-0532.webp" alt="pricing.md, faq.md, shop.md, emails.md, launch.md 다섯 파일에 모두 Price 표시가 있고, shop.md에만 빨간 X가 붙어 있음">
+  <figcaption>
+    가격 같은 사실은 파일 하나에만 두고, 나머지는 그 파일을 가리키게 해요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=332s" target="_blank" rel="noopener">영상 05:32에서 보기</a>
+  </figcaption>
+</figure>
+<h3>자동 메모리</h3>
+<p>Claude Code에는 <span class="term" data-term="자동 메모리" data-en="Auto memory" data-desc="내가 고쳐 준 내용을 Claude Code가 스스로 메모해 다음 세션에 기억하는 기능이에요. /memory에서 읽고, 지우고, 끌 수 있어요." data-g="3">자동 메모리</span>도 있고, 영상에 따르면 기본으로 켜져 있어요. 내가 고쳐 줄 때마다 Claude가 스스로 메모를 남겨요. 못 미덥다면 <code>/memory</code>를 열면 돼요. 아래 명령어 문서 화면처럼, 여기서 <code>CLAUDE.md</code>를 고치고 자동 메모리를 켜고 끄고 저장된 메모를 볼 수 있어요.</p>
+<figure>
+  <img src="assets/frame-0548.webp" alt="Claude Code Docs 명령어 표. /memory 행에 Edit CLAUDE.md files, enable or disable auto memory, and view auto memory entries 라고 적혀 있음">
+  <figcaption>
+    저장된 메모를 읽고, 지우고, 기능 자체를 끌 수도 있어요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=348s" target="_blank" rel="noopener">영상 05:48에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>공식 문서도 자동 메모리가 로컬 세션에서 기본으로 켜져 있다고 해요. <code>/memory</code>의 토글로 끄면 사용자 설정에 <code>autoMemoryEnabled</code> 값이 저장돼요. 메모는 프로젝트마다 <code>~/.claude/projects/&lt;project&gt;/memory/</code>에 평범한 마크다운으로 쌓이고, 세션을 시작할 때 <code>MEMORY.md</code>의 앞 200줄 또는 25KB까지만 읽어요.</p>
+  <p>대문자 강조에 대해서도 문서는 대안을 줘요. 절대 굽히면 안 되는 규칙이라면 강조를 쌓지 말고 훅이나 거부 규칙으로 바꾸라고 해요. 긴 파일 속에서 한 줄이 묻힌다면 파일을 줄여야 한다고요.</p>
+  <p class="cite">출처: <a href="https://code.claude.com/docs/en/memory" target="_blank" rel="noopener">Claude Code Docs — How Claude remembers your project</a> · <a href="https://code.claude.com/docs/en/best-practices" target="_blank" rel="noopener">Claude Code Docs — Best practices</a></p>
+</aside>
+</section>
+
+<section id="s4">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=365s" target="_blank" rel="noopener">06:05</a>
+  <h2>잘된 작업은 스킬로</h2>
+<p>어떤 작업이 마침내 제대로 나왔다면, 다시는 처음부터 하고 싶지 않을 거예요. 그때 만드는 게 스킬이에요. 한 가지 일을 위한 지시를 저장해 두고, 그 일이 생길 때만 Claude가 불러와요. 매주 신입에게 같은 방식으로 설명하는 일이라면 스킬로 만들 만해요. 영상의 예는 사장님에겐 주간 고객 보고서, 개발자에겐 팀의 풀 리퀘스트 리뷰 방식이에요.</p>
+<p>스킬은 Claude가 써 줘요. 세 가지만 알려 주면 돼요.</p>
+<ol>
+  <li><b>무슨 일이고 언제 쓰는지.</b> Claude는 이 '언제'를 읽고 스킬을 불러올지 정해요. 빠뜨리면 스킬은 그냥 놀아요.</li>
+  <li><b>실제로 어떻게 하는지.</b> 늘 깜빡하는 단계까지요. 그 빠진 단계가 보통 스킬에서 가장 쓸모 있는 줄이에요.</li>
+  <li><b>다 됐다는 게 어떤 모습인지.</b></li>
+</ol>
+<p>아래 화면이 그렇게 만든 <code>SKILL.md</code>예요. 위쪽 description에 '무슨 일이고 언제 쓰는지'가 들어 있어요. 아래 How to do it의 세 번째 줄 '지난주 보고서부터 확인'이 노랗게 칠해져 있어요. 영상이 말한 '늘 깜빡하는 단계'예요.</p>
+<figure>
+  <img src="assets/frame-0647.webp" alt="VS Code에서 연 clients/skills/client-report/SKILL.md. name: client-report, description: Writes the weekly client report. Use when I ask for the client report. 아래 How to do it 목록 세 번째 줄 Check last week's report first 가 노랗게 강조됨">
+  <figcaption>
+    description이 불러올 때를 정하고, 본문 목록이 하는 방법을 정해요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=407s" target="_blank" rel="noopener">영상 06:47에서 보기</a>
+  </figcaption>
+</figure>
+<p>더 쉬운 방법도 있어요. 뭔가 마침내 잘 됐을 때 대화창을 닫지 말고 "방금 한 걸 스킬로 만들어 줘"라고 하세요. Claude는 내가 실수를 고치는 과정을 다 봤으니 단계를 이미 알아요.</p>
+<p>짚을 점이 두 가지 있어요. 스킬은 <code>SKILL.md</code> 파일이 들어 있는 폴더예요. 그리고 이제는 만든 뒤 재시작할 필요가 없어요. 아래 문서 화면의 첫 단락처럼 Claude Code가 같은 세션 안에서 바뀐 걸 알아채고, 슬래시를 치면 목록에 바로 나와요.</p>
+<figure>
+  <img src="assets/frame-0708.webp" alt="Claude Code Docs의 Extend Claude with skills 페이지, Edit a skill during a session 단락. 스킬 디렉터리의 변경을 감시해 재시작 없이 반영한다는 설명과 /reload-skills 안내">
+  <figcaption>
+    새 스킬이 안 보이면 /reload-skills를 치라는 안내도 같은 화면에 있어요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=428s" target="_blank" rel="noopener">영상 07:08에서 보기</a>
+  </figcaption>
+</figure>
+<p>마지막으로, Claude가 뭔가 틀릴 때마다 고친 내용을 스킬에 다시 넣으세요. 아래 화면에서는 보고서에 'Missed: the late invoices'가 뜨자 사용자가 연체 송장 단계를 스킬에 넣어 달라고 했어요. Claude는 <code>SKILL.md</code>를 고치고 '이제 그 단계가 적혀 있다'고 답해요.</p>
+<figure>
+  <img src="assets/frame-0720.webp" alt="Client report 대화. 빨간 글씨 Missed: the late invoices 아래 사용자가 Add a step for late invoices to the skill 을 요청하고, Claude가 .claude/skills/client-report/SKILL.md 를 고친 뒤 Added. That step is written down now. 라고 답함">
+  <figcaption>
+    이렇게 빠진 단계가 한 번 적히면 다음 보고서부터는 빠지지 않아요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=440s" target="_blank" rel="noopener">영상 07:20에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>공식 문서 기준으로, Claude Code는 <code>~/.claude/skills/</code>와 프로젝트의 <code>.claude/skills/</code>를 지켜보다가 스킬을 더하거나 고치면 지금 세션에 바로 반영해요. 새 스킬이 안 보이면 <code>/reload-skills</code>를 쳐요.</p>
+  <p>영상의 '언제 쓰는지'는 <code>SKILL.md</code> 머리말의 <code>description</code> 칸이에요. 문서도 Claude가 이 칸을 보고 스킬을 자동으로 불러올지 정한다고 해요. 목록에서는 이 설명이 1,536자에서 잘리니, 핵심 용도를 앞에 쓰라고 해요.</p>
+  <p class="cite">출처: <a href="https://code.claude.com/docs/en/skills" target="_blank" rel="noopener">Claude Code Docs — Extend Claude with skills</a></p>
+</aside>
+</section>
+
+<section id="s5">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=440s" target="_blank" rel="noopener">07:20</a>
+  <h2>effort는 일마다, 대화는 짧게</h2>
+<p>Boris 목록의 두 번째는 effort예요. Claude가 답하기 전에 얼마나 깊이 생각할지 정하는 설정인데, 대부분은 한 단계를 골라 놓고 다시 건드리지 않아요. 영상은 비용을 신경 쓰는 사업자라면 이게 가장 중요하다고 해요. 아래 문서 화면의 첫 단락에 '낮은 effort가 더 빠르고 더 싸다'는 문장이 있어요.</p>
+<figure>
+  <img src="assets/frame-0732.webp" alt="Claude Code Docs의 Model configuration 페이지, Adjust effort level 단락과 Fable models 행에 low, medium, high, xhigh, max 단계가 적힌 표">
+  <figcaption>
+    표의 오른쪽 끝에 고를 수 있는 단계가 나열돼 있어요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=452s" target="_blank" rel="noopener">영상 07:32에서 보기</a>
+  </figcaption>
+</figure>
+<p>Anthropic에서 Claude Code를 만드는 Thariq Shihipar는 이걸 한 가지 생각으로 줄여요. 아래 claude.dev 블로그 화면에서 노랗게 칠한 부분이에요.</p>
+<figure>
+  <img src="assets/frame-0744.webp" alt="claude.dev 블로그의 Takeaways 단락. depends a lot on how in the loop I want to be 부분이 노랗게 칠해져 있고, 아래에 기능 개발 루프 목록이 있음">
+  <figcaption>
+    낮은 effort는 빨리 출발점을 주고, 높은 effort는 일을 더 하는 대신 내 대신 가정하는 것도 늘어나요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=464s" target="_blank" rel="noopener">영상 07:44에서 보기</a>
+  </figcaption>
+</figure>
+<blockquote>
+  <p>It depends a lot on how in the loop I want to be.</p>
+  <p>내가 얼마나 루프 안에 있고 싶은지에 많이 달려 있어요.</p>
+  <cite>— Thariq Shihipar (영상 07:14)</cite>
+</blockquote>
+<p>영상은 단계별 쓰임을 이렇게 나눠요. 아래 그림의 네 칸이 영상이 든 예시이고, 아래 화살표가 영상의 결론이에요.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 200" role="img" aria-label="effort 네 단계 low, medium, high, max와 각각의 쓰임, 그리고 low로 만들고 high로 검증하라는 화살표">
+    <defs><marker id="arrow-effort" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+    <g id="fig-effort"></g>
+  </svg>
+  <figcaption>effort가 높을수록 Claude가 나 대신 추측하는 것도 많아져요. 그래서 low로 만들고 high로 검증하라고 해요.</figcaption>
+</figure>
+<p>max는 나 없이 Claude가 끝까지 풀어야 하는 어려운 문제용이에요. 다만 문서도 지나치게 생각할 수 있다고 경고한다고 영상은 덧붙여요. 아래 화면은 max로 월간 보고서를 맡긴 장면이에요. 4분 동안 38단계를 생각한 뒤 '몇 가지는 내가 알아서 정했다'고 답해요.</p>
+<figure>
+  <img src="assets/frame-0808.webp" alt="effort 슬라이더가 Max에 놓인 화면. Monthly report 대화에 Thought for 4 min, 38 steps 와 Done. I made a few calls for you: 가 보이고 모델 표시는 Opus 5.5 Max">
+  <figcaption>
+    오래 생각한 만큼 내가 고르지 않은 결정도 늘어나요. high 이상이 '더 좋은 답'만 뜻하지는 않아요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=488s" target="_blank" rel="noopener">영상 08:08에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>공식 문서의 단계는 영상이 말한 넷보다 하나 많아요. high와 max 사이에 <code>xhigh</code>가 있어요. Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2는 기본값이 medium이에요. 문서는 놓치기 쉬운 경우에 <code>/effort high</code>나 <code>/effort xhigh</code>로 올리라고 해요. max는 평범한 일에서 과하게 생각해 돈만 더 들 수 있다고 해요.</p>
+  <p>'low로 만들고 high로 검증'은 Thariq의 글에서 온 흐름이에요. 원문은 네 단계예요. 사양을 주고 빠진 걸 인터뷰하게 하기, low로 구현하기, 요지를 맞혔는지 보며 low로 다듬기, high로 검증·테스트하기.</p>
+  <p class="cite">출처: <a href="https://code.claude.com/docs/en/model-config" target="_blank" rel="noopener">Claude Code Docs — Model configuration</a> · <a href="https://code.claude.com/docs/en/best-practices" target="_blank" rel="noopener">Claude Code Docs — Best practices</a> · <a href="https://claude.dev/blog/spending-your-effort/" target="_blank" rel="noopener">claude.dev — Using Claude Code: Spending your effort</a></p>
+</aside>
+<h3>대화가 길수록 비싸요</h3>
+<p>사용량을 태우는 길이 하나 더 있어요. 메시지를 보낼 때마다 대화 전체가 다시 전송돼요. 오래 쉬었다 돌아오면 Claude는 그걸 전부 정가로 다시 읽어요. 아래 문서 화면의 노란 부분과 밑줄이 그 설명이에요. 캐시가 살아 있는 동안은 할인되고, 만료되면 정가라는 거예요.</p>
+<figure>
+  <img src="assets/frame-0820.webp" alt="Claude Code Docs의 Keep cost and context down 단락. Every request sends the whole conversation 이 노랗게 칠해져 있고 discounted while the cache is warm 에 밑줄">
+  <figcaption>
+    그래서 일을 바꿀 땐 /clear를 치거나 새로 시작하라고 해요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=500s" target="_blank" rel="noopener">영상 08:20에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>'오래 쉬면'의 기준은 <span class="term" data-term="프롬프트 캐시" data-en="Prompt cache" data-desc="이미 보낸 대화 앞부분을 잠시 저장해 두고 다시 읽을 때 할인해 주는 장치예요. 수명이 지나면 같은 내용도 정가로 다시 읽어요." data-g="6">프롬프트 캐시</span> 수명이에요. 문서에 따르면 구독으로 쓰면 약 1시간, API(Application Programming Interface) 키나 클라우드 제공사로 쓰면 5분이에요. 구독에서 약 200K 토큰을 넘긴 세션이 놀고 있으면 캐시가 끝나기 직전에 자동으로 압축돼서, 점심 먹고 오면 요약본에서 이어 가요. 문서는 <code>/clear</code>가 공짜이고, 다음 일이 이전 일의 기록값을 계속 내지 않게 해 준다고 해요.</p>
+  <p class="cite">출처: <a href="https://code.claude.com/docs/en/best-practices" target="_blank" rel="noopener">Claude Code Docs — Best practices</a></p>
+</aside>
+<h3>정리: 일이 옮겨 갔어요</h3>
+<p>영상은 처음의 카피라이터 프롬프트로 돌아가요. 그게 틀린 건 아니었다는 거예요. 아래 문서 화면의 노란 문장처럼, 옛 요령은 쓰일 당시엔 다 좋은 조언이었어요. 모델이 따라잡았고, 일이 옮겨 갔을 뿐이에요.</p>
+<figure>
+  <img src="assets/frame-0856.webp" alt="Claude Code Docs의 What you can stop doing 단락. Every one of these was good advice when it was written 과 and the models have since caught up 이 노랗게 칠해져 있음">
+  <figcaption>
+    이 문서 단락 아래에 '이제 그만해도 되는 옛 조언' 표가 이어져요.
+    <a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU&amp;t=536s" target="_blank" rel="noopener">영상 08:56에서 보기</a>
+  </figcaption>
+</figure>
+<p>예전엔 완벽한 문장을 다듬는 게 일이었어요. 이제는 브리프, 점검 기준, 내 파일, 내 스킬이 일이에요. 영상은 이걸 좋은 신입에게 첫날 건네줄 것과 같다고 해요. 아래 그림은 영상이 다룬 다섯 가지를 '예전 습관 → 지금 할 일'로 나란히 놓은 거예요.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 290" role="img" aria-label="예전 습관 다섯 가지와 그 자리를 대신하는 지금 할 일 다섯 가지">
+    <defs><marker id="arrow-shift" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+    <g id="fig-shift"></g>
+  </svg>
+  <figcaption>영상이 끝에서 묻는 질문은 이거예요. Claude가 '어떻게'의 대부분을 알아낼 수 있다면, 나만 말해 줄 수 있는 건 무엇일까요?</figcaption>
+</figure>
+</section>
+
+<section id="corrections">
+  <h2>자막 표기 바로잡기</h2>
+<aside class="note">
+  <span class="tag">자막 관련 참고</span>
+  <p>자동생성 자막이라 이름 몇 개가 잘못 받아적혔어요. 화면과 원문을 보고 이렇게 바로잡았어요.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>자막 표기</th><th>실제</th><th>메모</th></tr></thead>
+    <tbody>
+      <tr><td>Tarik Shihipar</td><td>Thariq Shihipar</td><td>Anthropic의 Claude Code 팀. claude.dev 블로그 작성자</td></tr>
+      <tr><td>This is Insider</td><td>Business Insider</td><td>화면의 기사 머리글</td></tr>
+      <tr><td>Claude.md</td><td>CLAUDE.md</td><td></td></tr>
+      <tr><td>skill.md</td><td>SKILL.md</td><td></td></tr>
+    </tbody>
+  </table></div>
+</aside>
+</section>
+</main>
+
+<div class="tail" id="glossary">
+  <h2>이 글에 나온 용어</h2>
+  <input class="g-filter" type="search" placeholder="용어 찾기" aria-label="용어 찾기">
+  <dl class="glossary">
+    <div class="g" id="g-7"><dt>두 번째 세션<span class="en">Second session</span></dt><dd>같은 작업을 다른 대화창에서 검토하게 하는 방법이에요. 첫 세션의 추론을 보지 않았으니 새 눈으로 볼 수 있어요.</dd></div>
+    <div class="g" id="g-4"><dt>스킬<span class="en">Skill</span></dt><dd>한 가지 일을 위한 지시를 SKILL.md가 든 폴더로 저장한 거예요. 평소엔 쉬고 있다가 그 일이 생길 때만 Claude가 불러와요.</dd></div>
+    <div class="g" id="g-1"><dt>시스템 프롬프트<span class="en">System prompt</span></dt><dd>사용자가 입력하기 전에 Claude Code가 먼저 읽는 내장 지시문이에요. 길수록 모델을 더 묶어 둘 수 있어서, Anthropic은 최신 모델용으로 크게 줄였어요.</dd></div>
+    <div class="g" id="g-3"><dt>자동 메모리<span class="en">Auto memory</span></dt><dd>내가 고쳐 준 내용을 Claude Code가 스스로 메모해 다음 세션에 기억하는 기능이에요. /memory에서 읽고, 지우고, 끌 수 있어요.</dd></div>
+    <div class="g" id="g-2"><dt>토큰<span class="en">Token</span></dt><dd>모델이 글을 읽고 쓰는 작은 조각이에요. 사용량과 비용이 이 단위로 계산되니, 쓸데없는 검증 문장도 토큰을 써요.</dd></div>
+    <div class="g" id="g-6"><dt>프롬프트 캐시<span class="en">Prompt cache</span></dt><dd>이미 보낸 대화 앞부분을 잠시 저장해 두고 다시 읽을 때 할인해 주는 장치예요. 수명이 지나면 같은 내용도 정가로 다시 읽어요.</dd></div>
+    <div class="g"><dt>API</dt><dd>Application Programming Interface</dd></div>
+    <div class="g" id="g-5"><dt>effort<span class="en">Effort level</span></dt><dd>Claude가 답하기 전에 얼마나 깊이 생각할지 정하는 설정이에요. 낮을수록 빠르고 싸고, 높을수록 더 많이 확인하지만 대신 정하는 것도 늘어나요.</dd></div>
+    <div class="g"><dt>SOP</dt><dd>Standard Operating Procedure</dd></div>
+  </dl>
+</div>
+
+<div class="tail" id="sources">
+  <h2>참고한 곳</h2>
+  <ol>
+    <li id="src-1"><a href="https://www.youtube.com/watch?v=Jz4QT0vH-MU" target="_blank" rel="noopener">원본 영상 — Eric Tech</a></li>
+    <li id="src-2"><a href="https://www.threads.com/@boris_cherny/post/DeKrEiyGgTd/i-am-surprised-that-people-are-surprised-this-is-how-i-prompt-claude-talk-to/" target="_blank" rel="noopener">Boris Cherny의 Threads 게시물 (2026-10-06, X 게시물과 같은 글)</a></li>
+    <li id="src-3"><a href="https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/" target="_blank" rel="noopener">claude.dev — The new rules of context engineering for Claude 5 generation models (Thariq Shihipar, 2026-07-24)</a></li>
+    <li id="src-4"><a href="https://claude.dev/blog/spending-your-effort/" target="_blank" rel="noopener">claude.dev — Using Claude Code: Spending your effort (Thariq Shihipar, 2026-09-25)</a></li>
+    <li id="src-5"><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices" target="_blank" rel="noopener">Claude Platform Docs — Prompting best practices</a></li>
+    <li id="src-6"><a href="https://code.claude.com/docs/en/best-practices" target="_blank" rel="noopener">Claude Code Docs — Best practices</a></li>
+    <li id="src-7"><a href="https://code.claude.com/docs/en/memory" target="_blank" rel="noopener">Claude Code Docs — How Claude remembers your project</a></li>
+    <li id="src-8"><a href="https://code.claude.com/docs/en/skills" target="_blank" rel="noopener">Claude Code Docs — Extend Claude with skills</a></li>
+    <li id="src-9"><a href="https://code.claude.com/docs/en/model-config" target="_blank" rel="noopener">Claude Code Docs — Model configuration</a></li>
+    <li id="src-10"><a href="https://en.wikipedia.org/wiki/Andrej_Karpathy" target="_blank" rel="noopener">Wikipedia — Andrej Karpathy (2026년 5월 Anthropic 합류)</a></li>
+  </ol>
+</div>
+
+<footer>2026년 11월 29일에 이 영상을 보고 정리했어요. 원본은 Eric Tech 채널에 있어요.</footer>
+
+</div>
+
+<div id="tip" role="dialog" aria-live="polite"></div>
+<button type="button" id="jump-back" hidden>↩ 읽던 곳으로</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script type="module">
+  // Mermaid 다이어그램: 라이트/다크 테마를 시스템 설정에 맞춘다. 오프라인이면 소스가 그대로 보인다.
+  if (document.querySelector('pre.mermaid')) {
+    try {
+      const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+      await mermaid.run({ querySelector: 'pre.mermaid' });
+    } catch (e) { console.warn('mermaid unavailable', e); }
+  }
+</script>
+<script>
+(function () {
+  // ── 코드 하이라이트 ─────────────────────────────────
+  if (window.hljs) document.querySelectorAll('pre code[class^="language-"]').forEach(function (b) { hljs.highlightElement(b); });
+
+  // ── 용어 팝업 ───────────────────────────────────────
+  // 탭·클릭하면 카드가 고정되고, 바깥을 누르거나 Esc 로 닫혀요.
+  // 마우스는 올리기만 해도 미리 보여요(터치에서 생기는 가짜 hover 는 무시해요).
+  var tip = document.getElementById('tip');
+  var open = null, pinned = false, hideTimer = null;
+
+  function place(el) {
+    var r = el.getBoundingClientRect();
+    tip.style.left = '0px'; tip.style.top = '0px';
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), vw - tw - 12);
+    var top = r.bottom + 8;
+    if (top + th > vh - 12) top = Math.max(12, r.top - th - 8);
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function show(el) {
+    clearTimeout(hideTimer);
+    var desc = el.getAttribute('data-desc');
+    if (!desc) return;
+    if (open && open !== el) open.classList.remove('open');
+    tip.innerHTML = '';
+    var tt = document.createElement('span'); tt.className = 'tt';
+    tt.textContent = el.getAttribute('data-term') || el.textContent; tip.appendChild(tt);
+    var en = el.getAttribute('data-en');
+    if (en) { var te = document.createElement('span'); te.className = 'te'; te.textContent = en; tip.appendChild(te); }
+    tip.appendChild(document.createTextNode(desc));
+    var g = el.getAttribute('data-g');
+    if (g) {
+      tip.appendChild(document.createElement('br'));
+      var a = document.createElement('a'); a.className = 'go'; a.href = '#g-' + g; a.textContent = '용어 모음에서 보기 ↓';
+      tip.appendChild(a);
+    }
+    tip.classList.add('on'); el.classList.add('open'); open = el; place(el);
+  }
+  function hide(force) {
+    if (pinned && !force) return;
+    pinned = false;
+    if (open) open.classList.remove('open');
+    open = null; tip.classList.remove('on');
+  }
+
+  document.querySelectorAll('.term').forEach(function (el) {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && !pinned) show(el); });
+    el.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'mouse' && !pinned) hideTimer = setTimeout(function () { hide(); }, 150);
+    });
+    el.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (pinned && open === el) return hide(true);
+      show(el); pinned = true;
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
+  });
+  tip.addEventListener('pointerenter', function () { clearTimeout(hideTimer); });
+  tip.addEventListener('pointerleave', function () { if (!pinned) hideTimer = setTimeout(function () { hide(); }, 150); });
+  tip.addEventListener('click', function (e) { e.stopPropagation(); if (e.target.tagName === 'A') hide(true); });
+  document.addEventListener('click', function () { hide(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(true); });
+  window.addEventListener('scroll', function () { if (open) place(open); }, { passive: true });
+  window.addEventListener('resize', function () { if (open) place(open); });
+
+  // ── 용어 찾기 ───────────────────────────────────────
+  var gf = document.querySelector('.g-filter');
+  if (gf) gf.addEventListener('input', function () {
+    var q = gf.value.trim().toLowerCase();
+    document.querySelectorAll('dl.glossary .g').forEach(function (it) {
+      it.hidden = !!q && it.textContent.toLowerCase().indexOf(q) < 0;
+    });
+  });
+
+  // ── 긴 표의 머리글 띄우기 ─────────────────────────────
+  // 표가 화면 높이보다 길면, 머리글이 화면 위로 지나간 뒤에도 복제본이 위에 붙어 있어요.
+  // 가로로 스크롤되는 표는 복제본도 같이 움직여요.
+  document.querySelectorAll('.table-scroll').forEach(function (box) {
+    var table = box.querySelector('table'), head = table && table.tHead;
+    if (!head) return;
+    var bar = document.createElement('div'); bar.className = 'thead-float'; bar.hidden = true;
+    bar.setAttribute('aria-hidden', 'true');
+    var copy = document.createElement('table'); copy.appendChild(head.cloneNode(true));
+    bar.appendChild(copy); document.body.appendChild(bar);
+    function size() {
+      var r = box.getBoundingClientRect(), cs = getComputedStyle(table);
+      bar.style.left = r.left + 'px'; bar.style.width = box.clientWidth + 'px';
+      copy.style.width = table.offsetWidth + 'px'; copy.style.fontSize = cs.fontSize;
+      var src = head.rows[0].cells, dst = copy.tHead.rows[0].cells;
+      for (var i = 0; i < src.length && i < dst.length; i++) {
+        dst[i].style.width = src[i].getBoundingClientRect().width + 'px';
+        dst[i].style.padding = getComputedStyle(src[i]).padding;
+      }
+    }
+    function update() {
+      var r = table.getBoundingClientRect(), h = head.offsetHeight;
+      var on = table.offsetHeight > window.innerHeight && r.top < 0 && r.bottom > h * 2;
+      if (on && bar.hidden) size();
+      bar.hidden = !on;
+      if (on) copy.style.transform = 'translateX(' + (-box.scrollLeft) + 'px)';
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', function () { if (!bar.hidden) size(); update(); });
+    box.addEventListener('scroll', update, { passive: true });
+    update();
+  });
+
+  // ── 목차: 지금 읽는 절을 파란색으로 ───────────────────
+  // 화면 위쪽 40% 선을 지난 마지막 절이 '지금 읽는 절'이에요.
+  var toc = document.querySelector('nav.toc');
+  var spy = [].slice.call(document.querySelectorAll('nav.toc a[href^="#"]')).map(function (a) {
+    return { a: a, el: document.getElementById(a.getAttribute('href').slice(1)) };
+  }).filter(function (x) { return x.el; });
+  var current = null, ticking = false;
+  function markToc() {
+    ticking = false;
+    var line = window.innerHeight * 0.4, cur = null;
+    for (var i = 0; i < spy.length; i++) {
+      if (spy[i].el.getBoundingClientRect().top <= line) cur = spy[i]; else break;
+    }
+    var de = document.documentElement;
+    if (spy.length && window.scrollY + window.innerHeight >= de.scrollHeight - 4) cur = spy[spy.length - 1];
+    if (cur === current) return;
+    if (current) { current.a.classList.remove('active'); current.a.removeAttribute('aria-current'); }
+    current = cur;
+    if (!cur) return;
+    cur.a.classList.add('active'); cur.a.setAttribute('aria-current', 'location');
+    // 떠 있는 목차가 길면 지금 항목이 보이도록 목차 안에서만 굴려요.
+    if (toc && getComputedStyle(toc).position === 'fixed') {
+      var t = cur.a.offsetTop, h = toc.clientHeight;
+      if (t < toc.scrollTop + 40 || t > toc.scrollTop + h - 40) toc.scrollTop = t - h / 2;
+    }
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(markToc); }
+  }, { passive: true });
+  window.addEventListener('resize', markToc);
+  markToc();
+
+  // ── 페이지 안 이동: 주소에 #이 남고, 뒤로 가기로 읽던 자리에 돌아와요 ──
+  // 건너뛰기 전 위치를 지금 기록에 적어 두고(replaceState), 새 기록을 쌓아요(pushState).
+  // 앱 화면처럼 뒤로 가기가 안 먹는 곳을 위해 '읽던 곳으로' 버튼도 띄워요.
+  var back = document.getElementById('jump-back');
+  var returnY = null, pushed = false;
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  function flash(el) {
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 2400);
+  }
+  function go(id, smooth) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    el.scrollIntoView({ block: el.tagName === 'SECTION' || el.classList.contains('tail') ? 'start' : 'center',
+      behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+    return el;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    if (!id || !document.getElementById(id)) return;
+    e.preventDefault();
+    var fromToc = !!a.closest('nav.toc');
+    var y = window.scrollY;
+    try {
+      history.replaceState({ y: y }, '');
+      history.pushState({ to: id }, '', '#' + id);
+      pushed = true;
+    } catch (err) { pushed = false; }
+    var el = go(id, fromToc);
+    if (!fromToc) {
+      returnY = y;
+      if (el && el.tagName !== 'SECTION' && !el.classList.contains('tail')) flash(el);
+      back.hidden = false;
+    }
+  }, true);
+  back.addEventListener('click', function () {
+    if (pushed) history.back();
+    else if (returnY !== null) { window.scrollTo(0, returnY); back.hidden = true; returnY = null; }
+  });
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || {};
+    if (typeof st.y === 'number') {
+      window.scrollTo(0, st.y);
+      back.hidden = true; returnY = null;
+    } else if (st.to) {
+      var el = go(st.to, false); if (el) flash(el);
+    } else if (location.hash.length > 1) {
+      go(decodeURIComponent(location.hash.slice(1)), false);
+    } else if (returnY !== null) {
+      window.scrollTo(0, returnY); back.hidden = true; returnY = null;
+    }
+  });
+})();
+</script>
+<script>
+// widgets/figures.js
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, text) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+
+// CLAUDE.md as a small map pointing to topic files
+(() => {
+  const g = document.getElementById('fig-map');
+  if (!g) return;
+  g.append(el('rect', { x: 230, y: 14, width: 180, height: 58, rx: 10, class: 'accent' }));
+  g.append(el('text', { x: 320, y: 40, 'text-anchor': 'middle', class: 'mono' }, 'CLAUDE.md'));
+  g.append(el('text', { x: 320, y: 60, 'text-anchor': 'middle', class: 'sub' }, '몇 줄짜리 지도'));
+  const files = [['voice.md', '말투'], ['audience.md', '고객'], ['offer.md', '상품']];
+  files.forEach(([name, label], i) => {
+    const x = 40 + i * 200;
+    g.append(el('path', { d: 'M320 72 L' + (x + 80) + ' 120', class: 'line', 'marker-end': 'url(#arrow-map)' }));
+    g.append(el('rect', { x, y: 124, width: 160, height: 54, rx: 10, class: 'c' + (i + 1) + ' cell' }));
+    g.append(el('text', { x: x + 80, y: 147, 'text-anchor': 'middle', class: 'mono' }, name));
+    g.append(el('text', { x: x + 80, y: 166, 'text-anchor': 'middle', class: 'sub' }, label));
+  });
+  g.append(el('rect', { x: 34, y: 118, width: 172, height: 66, rx: 12, class: 'ring' }));
+  g.append(el('text', { x: 120, y: 206, 'text-anchor': 'middle', class: 'sub' }, '내 이름으로 글을 쓸 때만 읽어요'));
+})();
+
+// effort levels and when to use each
+(() => {
+  const g = document.getElementById('fig-effort');
+  if (!g) return;
+  const lv = [['low', '빠른 주고받기', '고객 메일 다듬기'], ['medium', '일상 업무 기본값', '새 기능 만들기'],
+              ['high', '놓치기 쉬울 때', '남이 쓴 코드 버그'], ['max', '나 없이 끝까지', '어려운 문제']];
+  lv.forEach(([name, use, ex], i) => {
+    const x = 10 + i * 158;
+    g.append(el('rect', { x, y: 10, width: 140, height: 100, rx: 10, class: 'c' + (i + 1) + ' cell' }));
+    g.append(el('text', { x: x + 70, y: 40, 'text-anchor': 'middle', class: 'mono' }, name));
+    g.append(el('text', { x: x + 70, y: 66, 'text-anchor': 'middle' }, use));
+    g.append(el('text', { x: x + 70, y: 90, 'text-anchor': 'middle', class: 'sub' }, ex));
+  });
+  g.append(el('path', { d: 'M80 112 V150 H396 V116', class: 'hot', 'marker-end': 'url(#arrow-effort)' }));
+  g.append(el('text', { x: 238, y: 176, 'text-anchor': 'middle' }, 'low로 만들고, high로 검증'));
+})();
+
+// old habit -> what to do now
+(() => {
+  const g = document.getElementById('fig-shift');
+  if (!g) return;
+  g.append(el('text', { x: 140, y: 16, 'text-anchor': 'middle', class: 'sub' }, '예전 습관'));
+  g.append(el('text', { x: 500, y: 16, 'text-anchor': 'middle', class: 'sub' }, '지금 할 일'));
+  const rows = [['역할 지정 + 긴 단계 목록', '일곱 칸 브리프'],
+                ['끝에 네 작업 확인해', '통과·실패 점검 기준'],
+                ['대문자 규칙 가득한 CLAUDE.md', '200줄 아래 지도 + 작은 파일'],
+                ['매번 처음부터 다시 설명', '잘된 작업은 스킬로'],
+                ['모든 일을 max로', '일마다 effort 고르기 + /clear']];
+  rows.forEach(([a, b], i) => {
+    const y = 28 + i * 52;
+    g.append(el('rect', { x: 10, y, width: 260, height: 40, rx: 8, class: 'box' }));
+    g.append(el('text', { x: 140, y: y + 25, 'text-anchor': 'middle' }, a));
+    g.append(el('path', { d: 'M276 ' + (y + 20) + ' H362', class: 'line', 'marker-end': 'url(#arrow-shift)' }));
+    g.append(el('rect', { x: 370, y, width: 260, height: 40, rx: 8, class: 'accent' }));
+    g.append(el('text', { x: 500, y: y + 25, 'text-anchor': 'middle' }, b));
+  });
+})();
+</script>
+</body>
+</html>
