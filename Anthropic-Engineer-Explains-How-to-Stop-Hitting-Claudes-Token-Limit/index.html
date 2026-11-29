@@ -1,0 +1,920 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- yn-lock:start -->
+<style id="yn-lock">html{display:none !important}</style>
+<script>
+(function(){
+  var ok = false;
+  try { ok = localStorage.getItem('yn-unlock') === "0ae0086b8105aef35e25d0e2067cd69300646d3c0e31981f80c62860117bad90"; } catch (e) {}
+  if (ok) { var s = document.getElementById('yn-lock'); s.parentNode.removeChild(s); return; }
+  location.replace(new URL('../', location.href).pathname + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+})();
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  document.addEventListener('keydown', function(e){
+    var c = e.code, mod = e.ctrlKey || e.metaKey;
+    if (e.key === 'F12' ||
+        (mod && e.shiftKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC')) ||
+        (e.metaKey && e.altKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC' || c === 'KeyU')) ||
+        (mod && c === 'KeyU')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
+</script>
+<!-- yn-lock:end -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anthropic Engineer Explains: How to Stop Hitting Claude&#x27;s Token Limit</title>
+<link rel="stylesheet" media="(prefers-color-scheme: light)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<link rel="stylesheet" media="(prefers-color-scheme: dark)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+  :root{
+    --bg:#fff; --surface:#f9fafb; --surface-2:#f2f4f6;
+    --text:#191f28; --text-sub:#4e5968; --text-mute:#8b95a1;
+    --line:#e5e8eb; --brand:#3182f6; --brand-soft:#e8f3ff;
+    --warn:#ff8a00; --warn-soft:#fff4e6;
+    --info:#00b8a9; --info-soft:#e4f8f6;
+    --ok:#03b26c; --ok-soft:#e5f8ef; --danger:#f04452; --danger-soft:#feeced;
+    /* 그림 범주색: 같은 대상(단계, 역할, 종류)은 문서 전체에서 같은 색 */
+    --c1:#c9e2ff; --c2:#ffe0b3; --c3:#c8f0d8; --c4:#f6d0f0; --c5:#fff1a8; --c6:#d9d4ff;
+    --radius:16px; --maxw:760px; --tocw:232px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#17171c; --surface:#1e1e24; --surface-2:#26262e;
+      --text:#eaeaef; --text-sub:#b0b8c1; --text-mute:#8b95a1;
+      --line:#2e2e38; --brand:#5b9dff; --brand-soft:#1b2a44;
+      --warn:#ffab4a; --warn-soft:#3a2a13;
+      --info:#4fd6c8; --info-soft:#123330;
+      --ok:#3fd68f; --ok-soft:#12301f; --danger:#ff6b76; --danger-soft:#3a1a1d;
+      --c1:#1f3d63; --c2:#5a3d12; --c3:#1c4a30; --c4:#4f2449; --c5:#4d4513; --c6:#352f66;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",
+      "Noto Sans KR","Segoe UI",Roboto,sans-serif;
+    font-size:17px; line-height:1.75; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px 96px}
+  a{color:var(--brand); text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ── 머리말 ─────────────────────────────────────────── */
+  header{padding:56px 0 28px; border-bottom:1px solid var(--line)}
+  header h1{margin:0 0 12px; font-size:34px; line-height:1.35; letter-spacing:-.03em}
+  .lede{margin:0 0 20px; font-size:18px; color:var(--text-sub)}
+  .meta{display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    font-size:14px; color:var(--text-mute)}
+  .meta .dot{opacity:.4}
+  .src-btn{display:inline-flex; align-items:center; gap:6px; margin-top:16px;
+    padding:10px 16px; border-radius:999px; background:var(--brand-soft);
+    color:var(--brand); font-size:14px; font-weight:600}
+  .src-btn:hover{text-decoration:none; filter:brightness(.97)}
+
+  /* ── 핵심 요약 ──────────────────────────────────────── */
+  .keypoints{margin:32px 0; padding:24px 26px; background:var(--surface);
+    border-radius:var(--radius)}
+  .keypoints h2{margin:0 0 14px; font-size:15px; font-weight:700; color:var(--brand);
+    letter-spacing:.02em}
+  .keypoints ol{margin:0; padding-left:20px}
+  .keypoints li{margin:8px 0; color:var(--text-sub)}
+  .keypoints li strong{color:var(--text)}
+
+  /* ── 목차 ──────────────────────────────────────────── */
+  /* 좁은 화면: 머리말 아래 상자. 넓은 화면(1100px+): 본문 오른쪽에 떠 있고,
+     지금 읽는 절이 파란색으로 표시돼요. */
+  nav.toc{margin:0 0 40px; padding:20px 24px; border:1px solid var(--line);
+    border-radius:var(--radius)}
+  nav.toc h2{margin:0 0 10px; font-size:14px; color:var(--text-mute); font-weight:600}
+  nav.toc ol{margin:0; padding-left:20px}
+  nav.toc li{margin:4px 0; font-size:15px}
+  nav.toc a{display:block; padding:3px 10px; margin-left:-10px; border-radius:8px;
+    color:var(--text-sub); line-height:1.5; transition:background .15s, color .15s}
+  nav.toc a:hover{text-decoration:none; color:var(--text)}
+  nav.toc a.active{color:var(--brand); font-weight:700; background:var(--brand-soft)}
+  @media (min-width:1100px){
+    .wrap{margin-left:max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2))}
+    nav.toc{position:fixed; z-index:20; top:72px; width:var(--tocw);
+      left:calc(max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2)) + var(--maxw) + 28px);
+      max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain;
+      margin:0; padding:14px 10px 14px 14px; background:var(--bg); scrollbar-width:thin}
+    nav.toc h2{margin-bottom:6px; font-size:13px}
+    nav.toc ol{list-style:none; padding:0}
+    nav.toc li{margin:1px 0; font-size:14px}
+    nav.toc a{margin-left:0; border-left:2px solid transparent; border-radius:0 8px 8px 0}
+    nav.toc a.active{border-left-color:var(--brand)}
+  }
+
+  /* ── 본문 ──────────────────────────────────────────── */
+  section{padding-top:16px; margin-bottom:44px; scroll-margin-top:24px}
+  section h2{margin:0 0 6px; font-size:25px; line-height:1.4; letter-spacing:-.02em}
+  section h3{margin:32px 0 6px; font-size:19px; letter-spacing:-.02em}
+  p{margin:14px 0}
+  ul,ol{padding-left:22px}
+  li{margin:6px 0}
+  strong{font-weight:700}
+
+  .stamp{display:inline-block; margin-bottom:14px; padding:3px 10px; border-radius:8px;
+    background:var(--surface-2); color:var(--text-mute);
+    font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums}
+  a.stamp:hover{background:var(--brand-soft); color:var(--brand); text-decoration:none}
+
+  :target{scroll-margin-top:24px}
+  li:target,.hit{background:var(--brand-soft); border-radius:8px; transition:background .6s}
+  .tail li.hit{padding-inline:8px; margin-inline:-8px}
+  /* 단어집·출처로 건너뛴 뒤 읽던 자리로 돌아가는 버튼 */
+  #jump-back{position:fixed; z-index:40; left:50%; transform:translateX(-50%);
+    bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+    padding:11px 18px; border:0; border-radius:999px; background:var(--brand); color:#fff;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer; touch-action:manipulation;
+    box-shadow:0 8px 24px rgba(0,0,0,.22)}
+
+  /* ── 그림 ──────────────────────────────────────────── */
+  figure{margin:28px 0}
+  figure img{width:100%; height:auto; display:block; border-radius:12px;
+    border:1px solid var(--line); background:var(--surface)}
+  figcaption{margin-top:10px; font-size:14px; color:var(--text-mute); line-height:1.6}
+  figcaption a{color:var(--text-mute); text-decoration:underline; text-underline-offset:3px}
+
+  /* ── 표 ────────────────────────────────────────────── */
+  .table-scroll{margin:26px 0; overflow-x:auto; -webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse; width:100%; min-width:460px; font-size:15.5px}
+  th,td{padding:13px 14px; text-align:left; border-bottom:1px solid var(--line);
+    vertical-align:top}
+  thead th{background:var(--surface); font-size:14px; color:var(--text-sub);
+    font-weight:700; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  /* 화면보다 긴 표: 머리글이 읽는 동안 화면 위에 따라붙어요 (스크립트가 복제해서 띄워요) */
+  .thead-float{position:fixed; z-index:30; top:env(safe-area-inset-top, 0px); overflow:hidden;
+    background:var(--bg); box-shadow:0 4px 10px -4px rgba(0,0,0,.25)}
+  .thead-float table{min-width:0; table-layout:fixed; margin:0}
+  .thead-float th{box-sizing:border-box}
+  td code{font-size:13.5px}
+
+  /* ── 용어 팝업 ─────────────────────────────────────── */
+  /* 탭·클릭하면 카드가 고정돼요. 마우스는 올리기만 해도 미리 보여요. */
+  .term{border-bottom:1.5px dotted var(--brand); color:inherit; cursor:pointer;
+    background:none; border-radius:2px}
+  .term:hover,.term.open{background:var(--brand-soft)}
+  .term:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
+  #tip{position:fixed; z-index:50; width:max-content; max-width:min(360px, calc(100vw - 24px));
+    padding:14px 16px; background:var(--bg); color:var(--text);
+    border:1px solid var(--line); border-radius:14px;
+    font-size:14.5px; line-height:1.65; letter-spacing:-.01em;
+    box-shadow:0 10px 32px rgba(0,0,0,.18); opacity:0; visibility:hidden;
+    transition:opacity .12s ease}
+  #tip.on{opacity:1; visibility:visible}
+  #tip .tt{display:block; font-weight:700; font-size:15.5px}
+  #tip .te{display:block; margin-bottom:6px; font-size:12.5px; color:var(--text-mute)}
+  #tip .go{display:inline-block; margin-top:8px; font-size:13px; font-weight:600}
+
+  /* ── 박스 두 종류 ───────────────────────────────────
+     .more — 영상에 없던 내용을 바깥 출처에서 가져온 것 (출처 링크 필수)
+     .note — 문서를 읽는 데 필요한 안내 (재구성 영상 등, 출처 없음) */
+  aside{margin:26px 0; padding:20px 22px; border-radius:var(--radius)}
+  aside .tag{display:block; margin-bottom:8px; font-size:13px; font-weight:700}
+  aside p{margin:8px 0}
+  aside p:last-child{margin-bottom:0}
+  aside .cite{font-size:13.5px; color:var(--text-sub)}
+  aside.more{background:var(--warn-soft)}
+  aside.more .tag{color:var(--warn)}
+  aside.note{background:var(--info-soft)}
+  aside.note .tag{color:var(--info)}
+  aside .table-scroll{margin:12px 0 0}
+  aside table{min-width:320px; font-size:14.5px}
+  aside th,aside td{padding:9px 12px}
+
+  /* ── 직접 그린 그림 ────────────────────────────────── */
+  figure.diagram{padding:20px; border:1px solid var(--line); border-radius:12px;
+    background:var(--surface); overflow-x:auto}
+  /* 글자 크기는 svg 에 두고 text 가 물려받아요. 그래야 text 의 font-size 속성이 이겨요. */
+  figure.diagram svg{display:block; width:100%; height:auto; min-width:460px;
+    color:var(--text); font-family:inherit; font-size:13px}
+  figure.diagram svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  figure.diagram svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:1.5}
+  figure.diagram svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  figure.diagram svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  figure.diagram svg text{fill:var(--text)}
+  figure.diagram svg text.sub{fill:var(--text-mute); font-size:11.5px}
+  figure.diagram svg text.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace; font-size:12px}
+  /* 범주색: .c1~.c6 은 칸·막대를 칠해요 */
+  svg .c1{fill:var(--c1)} svg .c2{fill:var(--c2)} svg .c3{fill:var(--c3)}
+  svg .c4{fill:var(--c4)} svg .c5{fill:var(--c5)} svg .c6{fill:var(--c6)}
+  svg .cell{stroke:var(--text-mute); stroke-width:1}
+  svg .ok{fill:var(--ok-soft); stroke:var(--ok); stroke-width:1.5}
+  svg .bad{fill:var(--danger-soft); stroke:var(--danger); stroke-width:1.5}
+  svg .ring{fill:none; stroke:var(--brand); stroke-width:2; stroke-dasharray:5 4}
+  svg .dim{opacity:.35}
+  svg .axis{stroke:var(--line); stroke-width:1}
+  svg marker path{fill:var(--text-mute); stroke:none}
+  svg .bar{fill:var(--brand)} svg .bar.alt{fill:var(--warn)}
+  figure.diagram pre.mermaid{margin:0; padding:0; border:0; background:none; text-align:center}
+
+  /* ── 직접 돌려 보기 (explore) ───────────────────────────
+     controls(버튼·슬라이더) · legend · stage(svg) · readout(현재 값·이벤트 로그) */
+  .explore{margin:28px 0; padding:18px; border:1px solid var(--line); border-radius:var(--radius);
+    background:var(--surface)}
+  .explore > .tag{display:block; margin-bottom:10px; font-size:13px; font-weight:700; color:var(--brand)}
+  .explore .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px}
+  .explore button{padding:8px 14px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); color:var(--text); font:inherit; font-size:14.5px; cursor:pointer;
+    touch-action:manipulation}
+  .explore button.primary{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600}
+  .explore button:disabled{opacity:.45; cursor:default}
+  .explore label{display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text-sub)}
+  .explore input[type=range]{width:min(220px, 60vw); accent-color:var(--brand)}
+  .explore output,.explore .val{font-variant-numeric:tabular-nums; font-weight:700; color:var(--text)}
+  .explore .legend{display:flex; flex-wrap:wrap; gap:6px 14px; margin:0 0 10px; font-size:13px; color:var(--text-sub)}
+  .explore .legend i{display:inline-block; width:12px; height:12px; margin-right:5px; border-radius:3px;
+    vertical-align:-1px; border:1px solid var(--text-mute)}
+  .explore .stage{display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:14px}
+  .explore .stage > *{min-width:0}
+  .explore svg{display:block; width:100%; height:auto; color:var(--text); font-family:inherit; font-size:13px}
+  .explore svg text{fill:var(--text)}
+  .explore svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  .explore svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:2}
+  .explore svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  .explore svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  .explore .readout{font-size:14px; color:var(--text-sub)}
+  .explore .events{max-height:220px; overflow:auto; margin:0; padding:10px 12px; list-style:none;
+    background:var(--bg); border:1px solid var(--line); border-radius:10px;
+    font-size:13px; line-height:1.55}
+  .explore .events li{margin:2px 0}
+  .explore .try{margin:14px 0 0; padding:12px 14px; background:var(--bg); border-radius:12px; font-size:15px}
+  .explore .try b{display:block; margin-bottom:4px; color:var(--brand); font-size:13px}
+  .explore .try ol{margin:0; padding-left:20px}
+  @media (max-width:640px){ .explore .stage{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ .explore *{transition:none!important; animation:none!important} }
+
+  /* ── 따라 하기 단계 · 체크리스트 ─────────────────────── */
+  ol.steps{list-style:none; counter-reset:step; padding:0; margin:20px 0}
+  ol.steps > li{counter-increment:step; position:relative; margin:0 0 14px; padding:14px 16px 14px 56px;
+    background:var(--surface); border-radius:12px}
+  ol.steps > li::before{content:counter(step); position:absolute; left:16px; top:14px; width:28px; height:28px;
+    border-radius:50%; background:var(--brand); color:#fff; font-weight:700; font-size:14px;
+    display:flex; align-items:center; justify-content:center}
+  ol.steps .done{display:block; margin-top:6px; font-size:14px; color:var(--text-mute)}
+  ol.steps .done::before{content:"확인 · "; font-weight:700; color:var(--info)}
+  ul.checklist{list-style:none; padding:0}
+  ul.checklist li{position:relative; padding-left:30px; margin:10px 0}
+  ul.checklist li::before{content:""; position:absolute; left:2px; top:6px; width:16px; height:16px;
+    border:2px solid var(--brand); border-radius:4px}
+
+  /* ── 단어집 ─────────────────────────────────────────── */
+  .g-filter{width:100%; margin:0 0 12px; padding:10px 14px; border:1px solid var(--line);
+    border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:15px}
+  dl.glossary{margin:0}
+  dl.glossary .g{padding:12px 4px; border-bottom:1px solid var(--line); scroll-margin-top:24px}
+  dl.glossary .g:target{background:var(--brand-soft); border-radius:8px; padding-inline:12px}
+  dl.glossary dt{font-weight:700}
+  dl.glossary dt .en{margin-left:8px; font-weight:400; font-size:13px; color:var(--text-mute)}
+  dl.glossary dd{margin:4px 0 0; font-size:15px; color:var(--text-sub)}
+
+  /* ── 인용 ──────────────────────────────────────────── */
+  blockquote{margin:24px 0; padding:4px 0 4px 18px; border-left:3px solid var(--line);
+    color:var(--text-sub)}
+  blockquote p{margin:6px 0}
+  blockquote cite{display:block; margin-top:8px; font-size:13.5px; color:var(--text-mute);
+    font-style:normal}
+
+  /* ── 코드 ──────────────────────────────────────────── */
+  code{padding:2px 6px; border-radius:6px; background:var(--surface-2);
+    font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,Consolas,monospace;
+    font-size:.88em}
+  pre{margin:22px 0; padding:18px 20px; border-radius:12px; background:var(--surface);
+    border:1px solid var(--line); overflow-x:auto; line-height:1.6}
+  pre code{padding:0; background:none; font-size:14px}
+  pre code.hljs{padding:0; background:none}
+
+  /* ── 꼬리말 ────────────────────────────────────────── */
+  .tail{margin-top:56px; padding-top:32px; border-top:1px solid var(--line)}
+  .tail h2{font-size:20px; margin:0 0 14px}
+  .tail + .tail{margin-top:40px}
+  .tail ol{padding-left:20px}
+  .tail li{margin:10px 0; font-size:15px; color:var(--text-sub); scroll-margin-top:24px}
+  footer{margin-top:48px; padding-top:24px; border-top:1px solid var(--line);
+    font-size:13.5px; color:var(--text-mute)}
+
+  @media (max-width:640px){
+    body{font-size:16px}
+    header{padding-top:36px}
+    header h1{font-size:27px}
+    section h2{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Anthropic Engineer Explains: How to Stop Hitting Claude&#x27;s Token Limit</h1>
+  <p class="lede">Claude 토큰 한도를 갉아먹는 세 가지 습관과 대신 할 일을 짚어요</p>
+  <div class="meta">
+    <span>Nate Herk | AI Automation</span><span class="dot">·</span>
+    <span>영상 12:08</span><span class="dot">·</span>
+    <span>읽는 데 약 14분</span>
+  </div>
+  <a class="src-btn" href="https://www.youtube.com/watch?v=0RF9ml43ups" target="_blank" rel="noopener">
+    원본 영상 보러 가기 →
+  </a>
+</header>
+
+<div class="keypoints">
+  <h2>핵심만 먼저</h2>
+  <ol>
+    <li>Claude는 메시지마다 대화 전체를 다시 읽어요. 발표자의 기록에선 읽은 토큰이 쓴 토큰의 약 200배였어요.</li>
+    <li><span class="term" data-term="프롬프트 캐싱" data-en="Prompt caching" data-desc="이미 처리한 프롬프트 앞부분을 저장해 두고 다음 요청에서 재사용하는 기능이에요. 재사용분은 훨씬 싸게 계산돼서, 한도를 아끼는 핵심 장치예요." data-g="1">프롬프트 캐싱</span>은 앞부분이 그대로일 때만 재사용돼요. 그래서 '덜 쓰기'보다 '처음부터 다시 읽게 하지 않기'가 중요해요.</li>
+    <li>습관 1: 세션 중간에 모델이나 도구를 바꾸지 마세요. 싼 모델이 필요한 일은 <span class="term" data-term="서브에이전트" data-en="Subagent" data-desc="메인 대화와 별도로 자기 대화와 자기 캐시를 갖고 일하는 보조 에이전트예요. 다른 모델로 작은 일을 맡겨도 메인 세션의 캐시를 건드리지 않아요." data-g="4">서브에이전트</span>나 새 세션에 넘겨요.</li>
+    <li>습관 2: 세션 하나로 하루를 버티지 마세요. 작업마다 /clear, 단계마다 /compact, 파일 위치는 콕 집어 알려 줘요.</li>
+    <li>습관 3: CLAUDE.md에 규칙을 쌓지 마세요. 200줄 아래로 두고 절차는 필요할 때만 읽히는 스킬로 옮겨요.</li>
+  </ol>
+</div>
+
+<nav class="toc">
+  <h2>목차</h2>
+  <ol>
+    <li><a href="#s1">왜 한도가 이렇게 빨리 닳을까요?</a></li>
+    <li><a href="#s2">습관 1: 세션 중간에 모델·도구 바꾸기</a></li>
+    <li><a href="#s3">습관 2: 하루 종일 세션 하나로 버티기</a></li>
+    <li><a href="#s4">습관 3: CLAUDE.md에 규칙 계속 쌓기</a></li>
+    <li><a href="#s5">세 가지 습관 한눈에</a></li>
+    <li><a href="#corrections">자막 표기 바로잡기</a></li>
+    <li><a href="#glossary">이 글에 나온 용어</a></li>
+    <li><a href="#sources">참고한 곳</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="s1">
+  <a class="stamp" href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=0s" target="_blank" rel="noopener">00:00</a>
+  <h2>왜 한도가 이렇게 빨리 닳을까요?</h2>
+<p>친구에게 문자를 보낼 때마다 친구가 대화창 맨 위까지 올라가 전부 다시 읽고 답한다고 생각해 보세요. 200번째 메시지쯤이면 답하는 시간보다 다시 읽는 시간이 더 길어져요. 발표자는 Claude가 바로 이렇게 일한다고 말해요.</p>
+<p>Claude는 메시지 사이에 아무것도 기억하지 않아요. 그래서 엔터를 누를 때마다 지시문, 파일, 지금까지의 모든 메시지를 다시 보내고 다시 읽어요. 세션이 길면 메시지 한 번에 수만에서 수십만 토큰이 오가요.</p>
+<h3>읽는 양이 쓰는 양의 200배</h3>
+<p>발표자는 지난달 Opus로 실제 작업 7개를 돌리고 토큰을 합산해 봤어요. 아래 화면의 빨간 카드가 읽은 토큰(입력) 1억 6천만 개, 파란 카드가 쓴 토큰(출력) 50만 개예요. 한 토큰을 쓸 때마다 약 200토큰을 읽은 셈이에요. 왼쪽 막대는 작업 6, 7에서 각각 5만, 5만 5천 토큰 정도였다는 표시예요.</p>
+<figure>
+  <img src="assets/frame-0112.webp" alt="작업 6과 7의 막대 그래프 옆에 Tokens read 160M Tok, Tokens written 500k Tok 카드가 놓인 화면">
+  <figcaption>
+    한도를 갉아먹는 건 Claude가 쓴 글이 아니라 다시 읽은 대화예요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=72s" target="_blank" rel="noopener">영상 01:12에서 보기</a>
+  </figcaption>
+</figure>
+<h3>그래서 나온 프롬프트 캐싱</h3>
+<p>Anthropic은 이 재독 비용을 줄이려고 프롬프트 캐싱을 만들었어요. 이미 처리한 대화 앞부분을 저장해 두고, 새로 붙은 부분만 제대로 처리하는 방식이에요. 토큰 내역에서는 'cached input'으로 보이고, 정가의 10분의 1이나 모델에 따라 그보다 싸게 계산돼요. 아래 공식 문서 화면에서 밑줄 친 문장이 '마지막 캐시 지점까지 전부 저장하고, 같은 프리픽스로 오는 다음 요청에서 자동으로 재사용한다'는 내용이에요.</p>
+<figure>
+  <img src="assets/frame-0120.webp" alt="Anthropic 프롬프트 캐싱 문서. cache_control을 넣은 API 호출 코드 아래에 자동 캐싱 설명 문장에 밑줄이 쳐져 있고 How prompt caching works 제목이 보이는 화면">
+  <figcaption>
+    같은 앞부분으로 다시 요청할 때만 캐시가 재사용된다는 점이 다음 섹션들의 열쇠예요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=80s" target="_blank" rel="noopener">영상 01:20에서 보기</a>
+  </figcaption>
+</figure>
+<p>그래서 영상의 결론은 이거예요. Claude를 덜 쓰는 데 집중하지 말고, Claude가 처음부터 다시 시작하지 않게 하는 데 집중하라는 거예요. 이어지는 세 가지 습관은 모두 이 원칙을 어기는 경우예요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>'10분의 1 또는 그 이하'는 맞아요. Anthropic 문서 기준 캐시 읽기는 기본 입력 가격의 0.1배이고, Opus 5.5와 Sonnet 5.5는 0.05배, Fable 5.1·5.2와 Mythos 5.1·5.2는 0.025배예요. 대신 캐시를 처음 쓸 때는 5분짜리가 1.25배, 1시간짜리가 2배로 더 비싸요. 캐시가 자주 깨지면 이 쓰기 비용을 계속 다시 내는 셈이에요.</p>
+  <p class="cite">출처: <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching" target="_blank" rel="noopener">Claude Platform 문서 — Prompt caching</a></p>
+</aside>
+</section>
+
+<section id="s2">
+  <a class="stamp" href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=109s" target="_blank" rel="noopener">01:49</a>
+  <h2>습관 1: 세션 중간에 모델·도구 바꾸기</h2>
+<p>한 시간 동안 레고 탑을 쌓았는데 맨 아래쪽 벽돌 하나를 바꾸고 싶다면, 그 위를 전부 뜯고 다시 쌓아야 해요. 세션 중간에 무언가를 바꾸면 Claude에게도 같은 일이 일어나요. 비용은 사용 한도로 치르는데, 정작 알아채지 못한다는 게 문제예요.</p>
+<h3>Anthropic이 캐시를 장애처럼 다루는 이유</h3>
+<p>발표자가 근거로 드는 건 Claude Code 팀 Thariq Shihipar의 글이에요. 화면에서 밑줄 친 두 곳이 핵심이에요. 하나는 'Claude Code는 하네스 전체를 프롬프트 캐싱 중심으로 만든다', 다른 하나는 '<span class="term" data-term="캐시 히트율" data-en="Cache hit rate" data-desc="보낸 입력 가운데 캐시에서 바로 읽힌 비율이에요. 높을수록 다시 계산하는 양이 적어서 비용과 대기 시간이 줄어요." data-g="3">캐시 히트율</span>에 알림을 걸어 둔다'는 문장이에요. 글은 히트율이 높아야 비용이 줄고 구독 요금제 한도를 넉넉하게 줄 수 있다고 설명해요.</p>
+<figure>
+  <img src="assets/frame-0225.webp" alt="Thariq Shihipar가 2026년 4월 30일에 쓴 글 화면. At Claude Code, we build our entire harness around prompt caching 문장과 so we run alerts on our prompt cache 부분에 밑줄">
+  <figcaption>
+    작성자와 날짜(2026년 4월 30일)가 화면 위쪽에 보여요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=145s" target="_blank" rel="noopener">영상 02:25에서 보기</a>
+  </figcaption>
+</figure>
+<h3>싼 모델로 바꾸면 더 비싼 이유</h3>
+<p>Thariq가 든 예시는 이래요. Opus로 10만 토큰쯤 대화한 상태에서 쉬운 질문 하나를 하려고 Haiku로 바꾸면, Opus가 그냥 답하게 두는 것보다 오히려 비싸요. 토큰당 값은 Haiku가 훨씬 싼데도요.</p>
+<p>이유는 <span class="term" data-term="프리픽스 매칭" data-en="Prefix matching" data-desc="요청의 앞부분이 전에 처리한 내용과 처음부터 정확히 같은지 비교하는 방식이에요. 중간에 하나라도 다르면 그 뒤는 전부 다시 계산해요." data-g="2">프리픽스 매칭</span>이에요. 프리픽스는 대화의 앞부분, 즉 설정, 도구, 지시문처럼 맨 위에 놓이는 것들이에요. 저장해 둔 걸 재사용하려면 위에서부터 한 글자도 바뀌지 않아야 해요. 중간에 하나라도 바뀌면 그 뒤는 전부 다시 처리하고, 캐시 가격도 받지 못해요. 그리고 모델마다 캐시를 따로 가져요. 아래 그림의 세 줄이 각각 평소, 중간 변경, 모델 전환일 때예요.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 680 230" role="img" aria-label="대화 블록이 캐시에서 읽히는지 다시 계산되는지를 평소, 중간 변경, 모델 전환 세 경우로 비교한 그림">
+    <text x="10" y="44">(가) 평소</text>
+    <text x="10" y="104">(나) 중간 변경</text>
+    <text x="10" y="164">(다) 모델 전환</text>
+    <g id="fig-prefix"></g>
+    <rect class="ok" x="130" y="200" width="16" height="16" rx="3"/><text x="152" y="213" class="sub">캐시에서 읽음</text>
+    <rect class="bad" x="270" y="200" width="16" height="16" rx="3"/><text x="292" y="213" class="sub">처음부터 다시 처리</text>
+    <rect class="accent" x="430" y="200" width="16" height="16" rx="3"/><text x="452" y="213" class="sub">새로 보낸 메시지</text>
+  </svg>
+  <figcaption>(나)처럼 앞쪽 하나만 바뀌어도 그 뒤가 전부 빨갛게 변해요. (다)는 모델이 바뀌어 캐시가 아예 없는 경우라, Haiku가 10만 토큰을 처음부터 읽어요.</figcaption>
+</figure>
+<p>Haiku로 바꾸면 답 한 번은 싸지지만, 캐시를 깨서 대화 전체를 다시 읽는 값을 치러요. 발표자는 Thariq의 글이 4월에 나왔으니 정확한 숫자는 새 모델마다 달라질 수 있다고 짚어요. 그래도 모델마다 캐시가 따로라는 원리는 그대로라서 모델 전환은 여전히 캐시를 다시 쌓는다는 거예요. 세션 중간에 스킬을 만들면 그 세션에서는 슬래시 명령으로 부르기 어렵고 새 세션에서는 되는 것도 같은 이유라고 해요.</p>
+<h3>대신 이렇게 해요</h3>
+<p>탑의 바닥을 먼저 다 쌓고 그 위에만 벽돌을 얹는 거예요. 아래 화면은 모델 선택 메뉴예요. 오른쪽에 지금 고른 Opus 5.5가 보이고, 왼쪽에 Fable, Haiku, Sonnet 등 다른 모델 목록이 펼쳐져 있어요.</p>
+<figure>
+  <img src="assets/frame-0243.webp" alt="Claude 앱의 모델 선택 메뉴. 왼쪽 목록에 Fable 5.2, Opus 5.5, Haiku 5.5, Fable 5.1, Opus 5 등이 있고 오른쪽에 선택된 Opus 5.5와 Effort Medium이 보이는 화면">
+  <figcaption>
+    이 메뉴는 세션을 열 때 한 번만 열라는 게 영상의 요점이에요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=163s" target="_blank" rel="noopener">영상 02:43에서 보기</a>
+  </figcaption>
+</figure>
+<ol class="steps">
+  <li><b>모델은 시작할 때 정하고 끝까지 유지해요</b> — 세션을 열면 /model로 일에 맞는 모델을 고르고, 끝날 때까지 바꾸지 않아요.</li>
+  <li><b>싼 모델이 필요한 작은 일은 서브에이전트나 새 세션에 넘겨요</b> — "Haiku 서브에이전트로 이 파일들 요약해 줘"처럼 말하면 돼요.</li>
+  <li><b>앱(도구)은 첫 메시지 전에 연결해요</b> — 필요한 걸 정해 연결한 뒤 일을 시작하고, 세션 중간에 새 도구를 붙이지 않아요.</li>
+</ol>
+<p>아래 화면 왼쪽이 메인 에이전트(Opus 5.5)이고, 작은 작업을 오른쪽 서브에이전트로 넘기는 모습이에요. 서브에이전트 아래 두 체크 표시가 'Own chat', 'Own cache'예요. 자기 대화와 자기 캐시를 따로 가지니 메인 세션의 캐시는 그대로 남아요.</p>
+<figure>
+  <img src="assets/frame-0413.webp" alt="왼쪽 MAIN AGENT 상자에 Claude Opus 5.5와 /model opus 5.5, Small task 표시가 있고, 오른쪽 SUBAGENT 상자에 New session 100%와 Own chat, Own cache 체크가 있는 그림">
+  <figcaption>
+    작은 일을 떼어 내도 메인 쪽 프리픽스는 건드리지 않아요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=253s" target="_blank" rel="noopener">영상 04:13에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Thariq의 원문은 모델을 바꿔야 할 때 서브에이전트를 쓰라고 하면서, Claude Code의 Explore 에이전트가 실제로 Haiku를 쓴다고 적어요. 도구 이야기는 조건이 붙어요. Claude Code 문서에 따르면 도구 검색이 MCP(Model Context Protocol) 도구를 미뤄 불러오는 기본 설정에서는 첫 요청의 도구 목록을 대화 끝까지 유지해서, 세션 중간에 서버가 붙어도 기존 캐시가 깨지지 않아요. 도구를 처음에 한꺼번에 불러오는 환경(도구 검색이 꺼졌거나 지원되지 않을 때)에서만 도구 추가가 캐시를 깨요.</p>
+  <p class="cite">출처: <a href="https://claude.dev/blog/lessons-from-building-claude-code-prompt-caching-is-everything/" target="_blank" rel="noopener">Thariq Shihipar — Lessons from building Claude Code: Prompt caching is everything</a> · <a href="https://code.claude.com/docs/en/prompt-caching" target="_blank" rel="noopener">Claude Code 문서 — How Claude Code uses prompt caching</a></p>
+</aside>
+<h3>캐시는 식어요</h3>
+<p>캐시도 영원하지 않아요. Claude 구독에서는 마지막 메시지 뒤 약 1시간, API(Application Programming Interface)에서는 5분만 따뜻하게 남아요. 큰 세션을 두고 자리를 비웠다 돌아오면, 다음 메시지에서 전부 다시 처리해요.</p>
+<p>발표자는 Claude에게 시켜 프롬프트 입력창 바로 위에 붙는 모드를 만들었어요. 아래 화면 가운데 줄이 그 모드예요. 왼쪽부터 'cache warm 60m'(캐시가 따뜻하고 60분 남음), 'ctx 108k'(컨텍스트 10만 8천 토큰), 'rewrite ≈ $0.87'(만료되면 다시 쓰는 비용)이 보여요. 식기 5분쯤 전에 경고해 줘서 짧은 메시지 하나로 캐시를 살려 둘 수 있대요.</p>
+<figure>
+  <img src="assets/frame-0449.webp" alt="ClickUp 작업을 묻는 Claude Code 세션 화면. 입력창 위에 cache warm 60m, ctx 108k, rewrite ≈ $0.87, 5h 9%, week 59%, session $0.92가 한 줄로 표시된 상태 표시줄">
+  <figcaption>
+    상태 줄 하나로 캐시가 언제 식는지, 식으면 얼마인지 한눈에 보여요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=289s" target="_blank" rel="noopener">영상 04:49에서 보기</a>
+  </figcaption>
+</figure>
+<p>발표자의 세션 하나에서 40만 토큰 캐시를 다시 쌓으면 거의 3.5달러, 따뜻하게 유지하면 약 8센트였어요. 한 번은 작아 보여도 캐시를 자주 깨면 금방 쌓인대요. 이런 모드는 코딩 없이 "이런 모드 만들어 줘"라고 Claude에게 말해서 만들 수 있다고 해요.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 560 150" role="img" aria-label="40만 토큰 캐시를 다시 쌓는 비용과 따뜻하게 유지하는 비용 비교 막대">
+    <text x="10" y="56">캐시 다시 쌓기</text>
+    <rect class="bar alt" x="140" y="38" width="380" height="26" rx="3"/>
+    <text x="140" y="30" class="sub">거의 3.5달러</text>
+    <text x="10" y="116">따뜻하게 유지</text>
+    <rect class="bar" x="140" y="98" width="9" height="26" rx="2"/>
+    <text x="158" y="116" class="sub">약 8센트</text>
+  </svg>
+  <figcaption>발표자가 말한 두 숫자를 같은 눈금으로 그렸어요. 유지 비용은 다시 쌓는 비용의 40분의 1 정도예요. <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=289s" target="_blank" rel="noopener">영상 04:49에서 보기</a></figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Claude Code 문서의 표로 보면 1시간은 'Claude 구독, 요금제 한도 안의 메인 대화'에만 해당해요. API 키, 클라우드 제공자, 한도를 넘어 사용 크레딧으로 넘어간 구독은 5분이 기본이에요. 서브에이전트 요청은 구독이어도 5분이에요. promptCacheTtl 설정으로 5m이나 1h를 직접 고를 수도 있어요(v2.1.242 이상).</p>
+  <p class="cite">출처: <a href="https://code.claude.com/docs/en/prompt-caching" target="_blank" rel="noopener">Claude Code 문서 — How Claude Code uses prompt caching</a></p>
+</aside>
+</section>
+
+<section id="s3">
+  <a class="stamp" href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=348s" target="_blank" rel="noopener">05:48</a>
+  <h2>습관 2: 하루 종일 세션 하나로 버티기</h2>
+<p>많은 사람이 세션 하나를 하루 종일 열어 두고 모든 일을 거기서 해요. 버그도 고치고, 이메일도 쓰고, 프로젝트 기획도 같은 대화에서 해요. 이번 습관은 캐시가 완벽하게 돌아가도 긴 대화가 한도를 태우는 이유예요.</p>
+<h3>긴 세션 하나가 짧은 세션 여러 개보다 비싸요</h3>
+<p>발표자는 Anthropic 글을 근거로 들어요. 아래가 그 글의 첫 화면이에요. 제목은 'Claude Code 세션의 가치를 최대로 끌어내기', 부제는 '모든 토큰에서 최대 가치를 얻는 효율적인 세션 운영법'이에요.</p>
+<figure>
+  <img src="assets/frame-0604.webp" alt="Claude 웹사이트의 글 Maximizing the value of your Claude Code sessions 첫 화면. 부제 How to run efficient sessions that get the most value from every token과 카테고리 Best practices, 작성자 Lydia Hallie가 보이는 화면">
+  <figcaption>
+    이 섹션의 조언 대부분이 이 글에 그대로 있어요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=364s" target="_blank" rel="noopener">영상 06:04에서 보기</a>
+  </figcaption>
+</figure>
+<p>여행 갈 때마다 지금까지 다녀온 모든 여행의 짐을 다 메고 산을 오르는 것과 같다는 비유예요. Claude가 지금 작업에 필요한 것만 들고 있으면 메시지 하나하나가 싸져요.</p>
+<p>Claude 플랫폼 제품 책임자 Brad Abrams는 개발자 컨퍼런스에서 Claude Code의 캐시 히트율이 보통 90%대라고 말했대요. 이미 처리한 걸 대부분 재사용한다는 뜻이지만, 하루치 작업을 통째로 들고 다니면 싼 재독도 쌓여요. 그래서 그의 조언은 'Claude가 안 쓰는 건 컨텍스트에서 빼라'였어요.</p>
+<h3>대신 이렇게 해요</h3>
+<ol class="steps">
+  <li><b>작업 하나에 세션 하나</b> — 일이 끝나고 새 일을 시작하면 /clear로 대화를 비워요. 새 작업이 깨끗한 컨텍스트에서 출발해요.</li>
+  <li><b>한 단계가 끝나면 /compact</b> — 대화 전체를 짧은 요약으로 바꾸고 거기서 이어 가요. 발표자는 직접 만든 /handoff 스킬로 인계 메모를 만들어 새 세션에 붙여 넣는 쪽을 더 좋아해요.</li>
+  <li><b>파일 위치를 콕 집어 말해요</b> — 찾아다니는 시간과 읽는 파일 수가 함께 줄어요.</li>
+</ol>
+<p>세 번째가 어떤 차이를 내는지 화면 두 장이 보여 줘요. 첫 장은 "프로젝트를 뒤져서 버그를 찾아 줘"라고 했을 때예요. 'reading 10,000 conversations' 아래 Context 칸이 빨갛게 차오르고 있어요.</p>
+<figure>
+  <img src="assets/frame-0724.webp" alt="노트북 화면 속 Claude Code에 Look through my project and find the bug 요청이 있고, reading 10,000 conversations 표시 아래 Context 막대가 빨간 칸으로 절반 넘게 찬 그림">
+  <figcaption>
+    막연하게 시키면 Claude가 파일 수십 개를 열고, 그게 전부 컨텍스트에 쌓여요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=444s" target="_blank" rel="noopener">영상 07:24에서 보기</a>
+  </figcaption>
+</figure>
+<p>두 번째 장은 "버그는 checkout.js의 total price 함수에 있어"라고 알려 줬을 때예요. 앞의 요청은 흐려지고, Claude는 'Reading JS file…' 하나만 읽어요.</p>
+<figure>
+  <img src="assets/frame-0732.webp" alt="같은 노트북 화면에 Hey, the bug is in, you know, check out .JS in the total price function 요청과 Reading JS file 표시가 보이는 그림">
+  <figcaption>
+    위치를 알려 주면 파일 수십 개 대신 하나만 읽어요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=452s" target="_blank" rel="noopener">영상 07:32에서 보기</a>
+  </figcaption>
+</figure>
+<p>발표자의 CLAUDE.md 맨 위는 <span class="term" data-term="라우팅 맵" data-en="Routing map" data-desc="어떤 종류의 일이 어느 폴더나 파일에 있는지 적어 둔 안내표예요. Claude가 프로젝트 전체를 뒤지지 않고 바로 찾아가게 해요." data-g="8">라우팅 맵</span>이에요. 어떤 종류의 일이 어느 폴더에 있는지 적어 둬서, Claude가 매번 프로젝트 전체를 뒤지지 않고 바로 그 폴더로 가게 해요. 아래 그림의 'PDFS', 'Screenshots', 'Reports', 'Old invoices' 폴더가 그런 갈래의 예시예요.</p>
+<figure>
+  <img src="assets/frame-0740.webp" alt="ROUTING MAP 제목 아래 Claude Files 폴더 창에 PDFS, Screenshots, Reports, Old invoices 폴더 네 개가 있는 그림">
+  <figcaption>
+    폴더 지도 한 장이 매번의 탐색을 줄여 줘요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=460s" target="_blank" rel="noopener">영상 07:40에서 보기</a>
+  </figcaption>
+</figure>
+<p>정리하면 작업 하나를 여행 한 번으로 생각하라는 거예요. 그 여행에 필요한 짐만 싸고, 다음 여행 전에 가방을 비우는 거죠.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>화면의 글은 Lydia Hallie가 2026년 8월 14일에 claude.com 블로그에 쓴 글이에요. '긴 세션 하나가 같은 일을 짧은 세션 몇 개로 나눈 것보다 비싸다', '작업 사이에 /clear', '모델과 effort는 시작 전에 정하기'가 실제로 들어 있어요. 영상에 없는 팁도 하나 있어요. 파일 이름을 말로 하지 말고 @로 멘션하면 파일이 메시지에 바로 붙어서 읽기나 검색 단계를 아낄 수 있대요. 한편 Brad Abrams의 '90%대' 발언은 원래 발표 기록을 찾지 못해 발표자의 전언으로만 남겨요.</p>
+  <p class="cite">출처: <a href="https://claude.com/blog/maximizing-the-value-of-your-claude-code-sessions" target="_blank" rel="noopener">Claude 블로그 — Maximizing the value of your Claude Code sessions</a></p>
+</aside>
+</section>
+
+<section id="s4">
+  <a class="stamp" href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=472s" target="_blank" rel="noopener">07:52</a>
+  <h2>습관 3: CLAUDE.md에 규칙 계속 쌓기</h2>
+<p>가장 은근한 습관이라고 발표자는 말해요. Claude를 똑똑하게 만드는 것 같지만 실은 헷갈리게 만든다는 거예요. Claude가 마음에 안 드는 행동을 할 때마다 CLAUDE.md에 규칙을 하나씩 더하는데, 이 파일은 작업에 필요하든 아니든 모든 세션에 통째로 실려요. 발표자에 따르면 Anthropic은 긴 파일이 토큰만 더 쓰는 게 아니라 규칙을 지킬 가능성도 떨어뜨린다고 말해요.</p>
+<h3>Anthropic도 규칙이 너무 많았어요</h3>
+<p>Anthropic 엔지니어들도 같은 일을 하고 있었어요. 아래 화면의 밑줄 친 문장이 'Claude Opus 5와 Claude Fable 5 같은 모델에서 Claude Code <span class="term" data-term="시스템 프롬프트" data-en="System prompt" data-desc="사용자가 입력하기 전에 앱이 모델에게 먼저 건네는 지시문이에요. 모든 요청 맨 앞에 붙어서 길수록 매번 읽을 양이 늘어요." data-g="5">시스템 프롬프트</span>의 80% 넘게를 덜어 냈고, 코딩 평가에서 눈에 띄는 손실이 없었다'예요. 시스템 프롬프트는 사용자가 한 글자도 치기 전에 Claude Code가 Claude에게 뒤에서 건네는 지시문이에요. 같은 문단 끝에 /doctor 명령도 보여요.</p>
+<figure>
+  <img src="assets/frame-0828.webp" alt="Anthropic 글의 한 문단. We removed over 80% of Claude Code system prompt for models like Claude Opus 5 and Claude Fable 5 문장에 밑줄, 뒤에 claude doctor와 /doctor 명령 언급">
+  <figcaption>
+    80%를 잘라도 점수가 떨어지지 않았다는 게 이 습관의 근거예요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=508s" target="_blank" rel="noopener">영상 08:28에서 보기</a>
+  </figcaption>
+</figure>
+<p>같은 글의 'Unhobbling Claude'(Claude의 족쇄 풀기) 부분이 다음 화면이에요. 밑줄 친 문장은 '시스템 프롬프트와 CLAUDE.md 파일, 스킬로 Claude Code를 지나치게 묶어 두고 있었다'는 고백이에요. 그 아래에는 "문서를 적절히 남겨라"와 "주석을 달지 마라"처럼 서로 부딪치는 지시가 한 요청 안에 같이 들어 있었다는 예가 이어져요.</p>
+<figure>
+  <img src="assets/frame-0846.webp" alt="Thariq Shihipar가 2026년 7월 24일에 쓴 글의 UNHOBBLING CLAUDE 부분. Overall, we found that we were overconstraining Claude Code, both through our system prompt and in our CLAUDE.md files and skills 문장에 밑줄">
+  <figcaption>
+    규칙끼리 싸우면 Claude는 어느 쪽을 따를지 헷갈려요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=526s" target="_blank" rel="noopener">영상 08:46에서 보기</a>
+  </figcaption>
+</figure>
+<p>모델이 똑똑해질수록 규칙과 예시는 덜 필요하고 상위 목표만 있으면 된다는 게 발표자의 해석이에요. 그래서 토큰을 덜 쓰게 하려면 처음에 읽을 걸 줄이고, 나머지는 필요할 때 읽게 하라고 해요. 새 모델이 나오면 내 스킬이 여전히 필요한지 시험해 보라는 것도 같은 맥락이에요.</p>
+<p>Claude Code를 만든 Boris Cherny는 인터뷰에서 6개월마다 스킬을 다 지우고, 새 모델이 스킬 없이 더 잘하는지 보라고 했대요. 발표자는 취향이나 모델이 원래 모르는 규칙 때문에 아직 스킬이 필요하지만, 점점 더 짧고 덜 구체적으로 줄여 왔다고 해요. 최고의 야구 선수에게 나무 방망이 대신 인형 방망이를 쥐여 주는 것처럼, 지시가 너무 많으면 강한 모델이 오히려 약해진다는 비유를 들어요.</p>
+<h3>점진적 공개: 필요할 때만 읽기</h3>
+<p>스킬을 만든 Anthropic의 Barry Zhang과 Mahesh Murag는 바로 이 생각으로 스킬을 설계했어요. 아래 화면이 두 사람이 발표하는 장면이에요.</p>
+<figure>
+  <img src="assets/frame-0949.webp" alt="무대 위에 선 두 사람과 이름표 Barry Zhang, Mahesh Murag">
+  <figcaption>
+    발표자는 점진적 공개라는 설계를 이 두 사람의 아이디어로 소개해요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=589s" target="_blank" rel="noopener">영상 09:49에서 보기</a>
+  </figcaption>
+</figure>
+<p><span class="term" data-term="점진적 공개" data-en="Progressive disclosure" data-desc="처음엔 스킬의 이름과 짧은 설명만 보여 주고, 본문은 필요할 때만 불러오는 설계예요. 스킬이 많아도 컨텍스트를 거의 차지하지 않게 해 줘요." data-g="6">점진적 공개</span>는 세션이 시작될 때 각 스킬의 짧은 설명(<code>YAML</code> <span class="term" data-term="프론트매터" data-en="Front matter" data-desc="마크다운 파일 맨 위에 --- 사이로 적는 메타데이터 블록이에요. 스킬에선 여기 적은 이름과 설명만 세션 시작 때 읽혀요." data-g="7">프론트매터</span>)만 보여 주고, 실제 SKILL.md 본문은 작업에 필요할 때만 불러오는 방식이에요. 발표자가 말한 대로 나누면 아래 그림처럼 돼요.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 660 210" role="img" aria-label="세션 시작 때 읽는 것과 필요할 때만 읽는 것을 나눈 그림">
+    <defs><marker id="arrow-pd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+    <rect class="box" x="10" y="10" width="290" height="190" rx="10"/>
+    <text x="155" y="36" text-anchor="middle">세션 시작 때 늘 읽는 것</text>
+    <rect class="box accent" x="25" y="52" width="260" height="52" rx="8"/>
+    <text x="155" y="74" text-anchor="middle">CLAUDE.md (아주 짧게)</text>
+    <text x="155" y="94" text-anchor="middle" class="sub">역할 · 누구인지 · 파일 위치</text>
+    <rect class="c1 cell" x="25" y="118" width="260" height="32" rx="6"/>
+    <text x="155" y="139" text-anchor="middle" class="sub">스킬 A 설명 한 줄 (프론트매터)</text>
+    <rect class="c2 cell" x="25" y="158" width="260" height="32" rx="6"/>
+    <text x="155" y="179" text-anchor="middle" class="sub">스킬 B 설명 한 줄 (프론트매터)</text>
+    <rect class="box dim" x="360" y="10" width="290" height="190" rx="10"/>
+    <text x="505" y="36" text-anchor="middle">필요할 때만 읽는 것</text>
+    <rect class="c1 cell" x="375" y="110" width="260" height="40" rx="6"/>
+    <text x="505" y="135" text-anchor="middle" class="sub">SKILL.md 본문: 콘텐츠 체크리스트</text>
+    <rect class="c2 cell" x="375" y="155" width="260" height="40" rx="6"/>
+    <text x="505" y="180" text-anchor="middle" class="sub">SKILL.md 본문: 고객 온보딩 단계</text>
+    <path class="line" d="M287 134 H373" marker-end="url(#arrow-pd)"/>
+    <path class="line" d="M287 174 H373" marker-end="url(#arrow-pd)"/>
+    <text x="505" y="72" text-anchor="middle" class="sub">작업에 이 스킬이 필요하다고</text>
+    <text x="505" y="90" text-anchor="middle" class="sub">Claude가 판단할 때 불러와요</text>
+  </svg>
+  <figcaption>왼쪽만 매 세션 실리고, 오른쪽 절차는 필요한 세션에서만 실려요. 예시 절차 두 가지는 영상이 스킬로 옮기라고 든 것들이에요.</figcaption>
+</figure>
+<h3>대신 이렇게 해요</h3>
+<p>먼저 Claude가 스스로 할 만한 규칙을 걷어 내요. /doctor를 실행하면 CLAUDE.md에서 Claude가 알아서 알 만한 규칙을 찾고, 남은 걸 필요할 때만 불리는 스킬로 옮기자고 제안해요. 발표자의 설정에서는 바탕화면에 있던 다른 영상 프로젝트의 CLAUDE.md가 모든 세션에 실리고 있었고, 그게 약 2,000토큰이었대요.</p>
+<p>아래는 발표자 화면의 /doctor 보고서예요. 위 문단에 '252세션 동안 한 번도 안 쓴 스킬 18개', '폴더 구조만 다시 적은 CLAUDE.md 약 2,300자', '스킬 메뉴가 컨텍스트 예산의 약 2.5배'가 굵게 보여요. 아래 표 첫 줄은 agent-builder 스킬이 2026-03-07 이후 한 번도 안 쓰였고 상주 토큰이 약 2,000이라 '삭제'를 권한다는 내용이에요.</p>
+<figure>
+  <img src="assets/frame-1025.webp" alt="Doctor command 보고서 화면. 18 skills you have never once used in 252 sessions 등 요약 문단 아래 Detail 표에 agent-builder, proveit, youtube-weekly-roundup 스킬의 사용 횟수, 상주 토큰, remove 판정이 있는 화면">
+  <figcaption>
+    안 쓰는 스킬도 설명 한 줄씩은 매 세션 자리를 차지해요.
+    <a href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=625s" target="_blank" rel="noopener">영상 10:25에서 보기</a>
+  </figcaption>
+</figure>
+<ul class="checklist">
+  <li>CLAUDE.md는 200줄 아래로 유지해요. Anthropic의 권장값이에요. 발표자의 파일은 라우팅 규칙이 많아 약 300줄이라 아직 줄일 게 있대요.</li>
+  <li>단계별 절차는 모두 스킬로 옮겨요. CLAUDE.md에는 역할, 사용자가 누구인지, 파일이 어디 있는지만 남겨요.</li>
+  <li>콘텐츠 체크리스트나 고객 온보딩 단계 같은 건 스킬이나 지시 문서로 보내요. "CLAUDE.md의 이 부분을 스킬로 바꿔 줘"라고 말하면 돼요.</li>
+</ul>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Claude Code 문서는 CLAUDE.md 파일 하나당 '200줄 아래'를 목표로 두라고 하고, 길수록 컨텍스트를 더 쓰고 지시를 덜 따른다고 적어요. 200줄이 넘는다고 잘리지는 않아요(4MiB가 넘는 파일만 건너뛰어요). 코드 일부에만 해당하는 지시는 경로별 규칙(.claude/rules/)으로 옮기면 해당 파일을 다룰 때만 불러와요. @로 다른 파일을 가져오는 import는 정리에는 좋지만 함께 실려서 컨텍스트를 줄여 주진 않아요. 점진적 공개는 Barry Zhang, Keith Lazuka, Mahesh Murag가 2025년 10월 Anthropic 엔지니어링 블로그에 소개한 설계예요. Boris Cherny의 '6개월마다 지우기' 발언은 원문 인터뷰 기록을 열어 보지 못해 발표자의 전언으로만 남겨요.</p>
+  <p class="cite">출처: <a href="https://code.claude.com/docs/en/memory" target="_blank" rel="noopener">Claude Code 문서 — How Claude remembers your project</a> · <a href="https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills" target="_blank" rel="noopener">Anthropic Engineering — Equipping agents for the real world with Agent Skills</a> · <a href="https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/" target="_blank" rel="noopener">Thariq Shihipar — The new rules of context engineering for Claude 5 generation models</a></p>
+</aside>
+</section>
+
+<section id="s5">
+  <a class="stamp" href="https://www.youtube.com/watch?v=0RF9ml43ups&amp;t=667s" target="_blank" rel="noopener">11:07</a>
+  <h2>세 가지 습관 한눈에</h2>
+<p>영상 끝의 정리를 세 습관별로 표로 모았어요. 발표자는 이게 지금 기준의 방법일 뿐이고, 새 모델과 기능이 나올 때마다 모델이 조금씩 다르게 움직여서 토큰을 아끼는 습관도 바뀔 수 있다고 덧붙여요.</p>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>습관</th><th>왜 토큰이 새나요</th><th>대신 이렇게</th></tr></thead>
+    <tbody>
+      <tr><td>세션 중간에 모델·도구 바꾸기</td><td>앞부분이 바뀌거나 모델이 바뀌면 캐시를 못 써서 대화 전체를 다시 처리해요</td><td>시작할 때 /model과 도구를 정하고, 싼 모델이 필요한 일은 서브에이전트나 새 세션에 넘겨요</td></tr>
+      <tr><td>하루 종일 세션 하나로 버티기</td><td>캐시가 살아 있어도 하루치 대화를 매번 다시 읽어요</td><td>작업마다 /clear, 단계마다 /compact, 파일 위치를 콕 집어 알려 줘요</td></tr>
+      <tr><td>CLAUDE.md에 규칙 계속 쌓기</td><td>필요 없는 규칙까지 매 세션 실리고, 규칙끼리 부딪쳐 덜 따르게 돼요</td><td>/doctor로 점검하고 200줄 아래로, 절차는 스킬로 옮겨요</td></tr>
+    </tbody>
+  </table>
+</div>
+</section>
+
+<section id="corrections">
+  <h2>자막 표기 바로잡기</h2>
+<aside class="note">
+  <span class="tag">자막 관련 참고</span>
+  <p>자동생성 자막이라 사람 이름과 파일 이름이 잘못 받아적힌 곳이 있어요. 화면과 원문 글을 보고 이렇게 바로잡았어요.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>자막 표기</th><th>실제</th><th>메모</th></tr></thead>
+    <tbody>
+      <tr><td>Thoric</td><td>Thariq Shihipar</td><td>화면 이름표와 원문 글의 작성자</td></tr>
+      <tr><td>the Claude Co team</td><td>the Claude Code team</td><td></td></tr>
+      <tr><td>cloud subscription</td><td>Claude subscription</td><td></td></tr>
+      <tr><td>cloud.md, Claude that MD, Claude .md</td><td>CLAUDE.md</td><td></td></tr>
+      <tr><td>Boris Turney</td><td>Boris Cherny</td><td>화면 이름표 &#x27;Head of Claude Code, Anthropic&#x27;</td></tr>
+      <tr><td>the topic says</td><td>Anthropic says</td><td>(추정) 문맥상</td></tr>
+      <tr><td>YML</td><td>YAML</td><td></td></tr>
+      <tr><td>Barry and Mahesh</td><td>Barry Zhang, Mahesh Murag</td><td>화면 이름표</td></tr>
+    </tbody>
+  </table></div>
+</aside>
+</section>
+</main>
+
+<div class="tail" id="glossary">
+  <h2>이 글에 나온 용어</h2>
+  <input class="g-filter" type="search" placeholder="용어 찾기" aria-label="용어 찾기">
+  <dl class="glossary">
+    <div class="g" id="g-8"><dt>라우팅 맵<span class="en">Routing map</span></dt><dd>어떤 종류의 일이 어느 폴더나 파일에 있는지 적어 둔 안내표예요. Claude가 프로젝트 전체를 뒤지지 않고 바로 찾아가게 해요.</dd></div>
+    <div class="g" id="g-4"><dt>서브에이전트<span class="en">Subagent</span></dt><dd>메인 대화와 별도로 자기 대화와 자기 캐시를 갖고 일하는 보조 에이전트예요. 다른 모델로 작은 일을 맡겨도 메인 세션의 캐시를 건드리지 않아요.</dd></div>
+    <div class="g" id="g-5"><dt>시스템 프롬프트<span class="en">System prompt</span></dt><dd>사용자가 입력하기 전에 앱이 모델에게 먼저 건네는 지시문이에요. 모든 요청 맨 앞에 붙어서 길수록 매번 읽을 양이 늘어요.</dd></div>
+    <div class="g" id="g-6"><dt>점진적 공개<span class="en">Progressive disclosure</span></dt><dd>처음엔 스킬의 이름과 짧은 설명만 보여 주고, 본문은 필요할 때만 불러오는 설계예요. 스킬이 많아도 컨텍스트를 거의 차지하지 않게 해 줘요.</dd></div>
+    <div class="g" id="g-3"><dt>캐시 히트율<span class="en">Cache hit rate</span></dt><dd>보낸 입력 가운데 캐시에서 바로 읽힌 비율이에요. 높을수록 다시 계산하는 양이 적어서 비용과 대기 시간이 줄어요.</dd></div>
+    <div class="g" id="g-7"><dt>프론트매터<span class="en">Front matter</span></dt><dd>마크다운 파일 맨 위에 --- 사이로 적는 메타데이터 블록이에요. 스킬에선 여기 적은 이름과 설명만 세션 시작 때 읽혀요.</dd></div>
+    <div class="g" id="g-1"><dt>프롬프트 캐싱<span class="en">Prompt caching</span></dt><dd>이미 처리한 프롬프트 앞부분을 저장해 두고 다음 요청에서 재사용하는 기능이에요. 재사용분은 훨씬 싸게 계산돼서, 한도를 아끼는 핵심 장치예요.</dd></div>
+    <div class="g" id="g-2"><dt>프리픽스 매칭<span class="en">Prefix matching</span></dt><dd>요청의 앞부분이 전에 처리한 내용과 처음부터 정확히 같은지 비교하는 방식이에요. 중간에 하나라도 다르면 그 뒤는 전부 다시 계산해요.</dd></div>
+    <div class="g"><dt>API</dt><dd>Application Programming Interface</dd></div>
+    <div class="g"><dt>MCP</dt><dd>Model Context Protocol</dd></div>
+  </dl>
+</div>
+
+<div class="tail" id="sources">
+  <h2>참고한 곳</h2>
+  <ol>
+    <li id="src-1"><a href="https://www.youtube.com/watch?v=0RF9ml43ups" target="_blank" rel="noopener">원본 영상 — Nate Herk | AI Automation</a></li>
+    <li id="src-2"><a href="https://claude.dev/blog/lessons-from-building-claude-code-prompt-caching-is-everything/" target="_blank" rel="noopener">Thariq Shihipar — Lessons from building Claude Code: Prompt caching is everything (2026-04-30)</a></li>
+    <li id="src-3"><a href="https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/" target="_blank" rel="noopener">Thariq Shihipar — The new rules of context engineering for Claude 5 generation models (2026-07-24)</a></li>
+    <li id="src-4"><a href="https://claude.com/blog/maximizing-the-value-of-your-claude-code-sessions" target="_blank" rel="noopener">Claude 블로그 — Maximizing the value of your Claude Code sessions (Lydia Hallie, 2026-08-14)</a></li>
+    <li id="src-5"><a href="https://code.claude.com/docs/en/prompt-caching" target="_blank" rel="noopener">Claude Code 문서 — How Claude Code uses prompt caching</a></li>
+    <li id="src-6"><a href="https://code.claude.com/docs/en/memory" target="_blank" rel="noopener">Claude Code 문서 — How Claude remembers your project</a></li>
+    <li id="src-7"><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching" target="_blank" rel="noopener">Claude Platform 문서 — Prompt caching</a></li>
+    <li id="src-8"><a href="https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills" target="_blank" rel="noopener">Anthropic Engineering — Equipping agents for the real world with Agent Skills</a></li>
+  </ol>
+</div>
+
+<footer>2026년 11월 29일에 이 영상을 보고 정리했어요. 원본은 Nate Herk | AI Automation 채널에 있어요.</footer>
+
+</div>
+
+<div id="tip" role="dialog" aria-live="polite"></div>
+<button type="button" id="jump-back" hidden>↩ 읽던 곳으로</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script type="module">
+  // Mermaid 다이어그램: 라이트/다크 테마를 시스템 설정에 맞춘다. 오프라인이면 소스가 그대로 보인다.
+  if (document.querySelector('pre.mermaid')) {
+    try {
+      const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+      await mermaid.run({ querySelector: 'pre.mermaid' });
+    } catch (e) { console.warn('mermaid unavailable', e); }
+  }
+</script>
+<script>
+(function () {
+  // ── 코드 하이라이트 ─────────────────────────────────
+  if (window.hljs) document.querySelectorAll('pre code[class^="language-"]').forEach(function (b) { hljs.highlightElement(b); });
+
+  // ── 용어 팝업 ───────────────────────────────────────
+  // 탭·클릭하면 카드가 고정되고, 바깥을 누르거나 Esc 로 닫혀요.
+  // 마우스는 올리기만 해도 미리 보여요(터치에서 생기는 가짜 hover 는 무시해요).
+  var tip = document.getElementById('tip');
+  var open = null, pinned = false, hideTimer = null;
+
+  function place(el) {
+    var r = el.getBoundingClientRect();
+    tip.style.left = '0px'; tip.style.top = '0px';
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), vw - tw - 12);
+    var top = r.bottom + 8;
+    if (top + th > vh - 12) top = Math.max(12, r.top - th - 8);
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function show(el) {
+    clearTimeout(hideTimer);
+    var desc = el.getAttribute('data-desc');
+    if (!desc) return;
+    if (open && open !== el) open.classList.remove('open');
+    tip.innerHTML = '';
+    var tt = document.createElement('span'); tt.className = 'tt';
+    tt.textContent = el.getAttribute('data-term') || el.textContent; tip.appendChild(tt);
+    var en = el.getAttribute('data-en');
+    if (en) { var te = document.createElement('span'); te.className = 'te'; te.textContent = en; tip.appendChild(te); }
+    tip.appendChild(document.createTextNode(desc));
+    var g = el.getAttribute('data-g');
+    if (g) {
+      tip.appendChild(document.createElement('br'));
+      var a = document.createElement('a'); a.className = 'go'; a.href = '#g-' + g; a.textContent = '용어 모음에서 보기 ↓';
+      tip.appendChild(a);
+    }
+    tip.classList.add('on'); el.classList.add('open'); open = el; place(el);
+  }
+  function hide(force) {
+    if (pinned && !force) return;
+    pinned = false;
+    if (open) open.classList.remove('open');
+    open = null; tip.classList.remove('on');
+  }
+
+  document.querySelectorAll('.term').forEach(function (el) {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && !pinned) show(el); });
+    el.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'mouse' && !pinned) hideTimer = setTimeout(function () { hide(); }, 150);
+    });
+    el.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (pinned && open === el) return hide(true);
+      show(el); pinned = true;
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
+  });
+  tip.addEventListener('pointerenter', function () { clearTimeout(hideTimer); });
+  tip.addEventListener('pointerleave', function () { if (!pinned) hideTimer = setTimeout(function () { hide(); }, 150); });
+  tip.addEventListener('click', function (e) { e.stopPropagation(); if (e.target.tagName === 'A') hide(true); });
+  document.addEventListener('click', function () { hide(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(true); });
+  window.addEventListener('scroll', function () { if (open) place(open); }, { passive: true });
+  window.addEventListener('resize', function () { if (open) place(open); });
+
+  // ── 용어 찾기 ───────────────────────────────────────
+  var gf = document.querySelector('.g-filter');
+  if (gf) gf.addEventListener('input', function () {
+    var q = gf.value.trim().toLowerCase();
+    document.querySelectorAll('dl.glossary .g').forEach(function (it) {
+      it.hidden = !!q && it.textContent.toLowerCase().indexOf(q) < 0;
+    });
+  });
+
+  // ── 긴 표의 머리글 띄우기 ─────────────────────────────
+  // 표가 화면 높이보다 길면, 머리글이 화면 위로 지나간 뒤에도 복제본이 위에 붙어 있어요.
+  // 가로로 스크롤되는 표는 복제본도 같이 움직여요.
+  document.querySelectorAll('.table-scroll').forEach(function (box) {
+    var table = box.querySelector('table'), head = table && table.tHead;
+    if (!head) return;
+    var bar = document.createElement('div'); bar.className = 'thead-float'; bar.hidden = true;
+    bar.setAttribute('aria-hidden', 'true');
+    var copy = document.createElement('table'); copy.appendChild(head.cloneNode(true));
+    bar.appendChild(copy); document.body.appendChild(bar);
+    function size() {
+      var r = box.getBoundingClientRect(), cs = getComputedStyle(table);
+      bar.style.left = r.left + 'px'; bar.style.width = box.clientWidth + 'px';
+      copy.style.width = table.offsetWidth + 'px'; copy.style.fontSize = cs.fontSize;
+      var src = head.rows[0].cells, dst = copy.tHead.rows[0].cells;
+      for (var i = 0; i < src.length && i < dst.length; i++) {
+        dst[i].style.width = src[i].getBoundingClientRect().width + 'px';
+        dst[i].style.padding = getComputedStyle(src[i]).padding;
+      }
+    }
+    function update() {
+      var r = table.getBoundingClientRect(), h = head.offsetHeight;
+      var on = table.offsetHeight > window.innerHeight && r.top < 0 && r.bottom > h * 2;
+      if (on && bar.hidden) size();
+      bar.hidden = !on;
+      if (on) copy.style.transform = 'translateX(' + (-box.scrollLeft) + 'px)';
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', function () { if (!bar.hidden) size(); update(); });
+    box.addEventListener('scroll', update, { passive: true });
+    update();
+  });
+
+  // ── 목차: 지금 읽는 절을 파란색으로 ───────────────────
+  // 화면 위쪽 40% 선을 지난 마지막 절이 '지금 읽는 절'이에요.
+  var toc = document.querySelector('nav.toc');
+  var spy = [].slice.call(document.querySelectorAll('nav.toc a[href^="#"]')).map(function (a) {
+    return { a: a, el: document.getElementById(a.getAttribute('href').slice(1)) };
+  }).filter(function (x) { return x.el; });
+  var current = null, ticking = false;
+  function markToc() {
+    ticking = false;
+    var line = window.innerHeight * 0.4, cur = null;
+    for (var i = 0; i < spy.length; i++) {
+      if (spy[i].el.getBoundingClientRect().top <= line) cur = spy[i]; else break;
+    }
+    var de = document.documentElement;
+    if (spy.length && window.scrollY + window.innerHeight >= de.scrollHeight - 4) cur = spy[spy.length - 1];
+    if (cur === current) return;
+    if (current) { current.a.classList.remove('active'); current.a.removeAttribute('aria-current'); }
+    current = cur;
+    if (!cur) return;
+    cur.a.classList.add('active'); cur.a.setAttribute('aria-current', 'location');
+    // 떠 있는 목차가 길면 지금 항목이 보이도록 목차 안에서만 굴려요.
+    if (toc && getComputedStyle(toc).position === 'fixed') {
+      var t = cur.a.offsetTop, h = toc.clientHeight;
+      if (t < toc.scrollTop + 40 || t > toc.scrollTop + h - 40) toc.scrollTop = t - h / 2;
+    }
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(markToc); }
+  }, { passive: true });
+  window.addEventListener('resize', markToc);
+  markToc();
+
+  // ── 페이지 안 이동: 주소에 #이 남고, 뒤로 가기로 읽던 자리에 돌아와요 ──
+  // 건너뛰기 전 위치를 지금 기록에 적어 두고(replaceState), 새 기록을 쌓아요(pushState).
+  // 앱 화면처럼 뒤로 가기가 안 먹는 곳을 위해 '읽던 곳으로' 버튼도 띄워요.
+  var back = document.getElementById('jump-back');
+  var returnY = null, pushed = false;
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  function flash(el) {
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 2400);
+  }
+  function go(id, smooth) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    el.scrollIntoView({ block: el.tagName === 'SECTION' || el.classList.contains('tail') ? 'start' : 'center',
+      behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+    return el;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    if (!id || !document.getElementById(id)) return;
+    e.preventDefault();
+    var fromToc = !!a.closest('nav.toc');
+    var y = window.scrollY;
+    try {
+      history.replaceState({ y: y }, '');
+      history.pushState({ to: id }, '', '#' + id);
+      pushed = true;
+    } catch (err) { pushed = false; }
+    var el = go(id, fromToc);
+    if (!fromToc) {
+      returnY = y;
+      if (el && el.tagName !== 'SECTION' && !el.classList.contains('tail')) flash(el);
+      back.hidden = false;
+    }
+  }, true);
+  back.addEventListener('click', function () {
+    if (pushed) history.back();
+    else if (returnY !== null) { window.scrollTo(0, returnY); back.hidden = true; returnY = null; }
+  });
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || {};
+    if (typeof st.y === 'number') {
+      window.scrollTo(0, st.y);
+      back.hidden = true; returnY = null;
+    } else if (st.to) {
+      var el = go(st.to, false); if (el) flash(el);
+    } else if (location.hash.length > 1) {
+      go(decodeURIComponent(location.hash.slice(1)), false);
+    } else if (returnY !== null) {
+      window.scrollTo(0, returnY); back.hidden = true; returnY = null;
+    }
+  });
+})();
+</script>
+<script>
+// widgets/figures.js
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, text) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+(() => {
+  const g = document.getElementById('fig-prefix');
+  if (!g) return;
+  const labels = ['설정·도구', '지시문', '메시지 1', '메시지 2', '메시지 3', '새 메시지'];
+  const rows = [
+    ['ok', 'ok', 'ok', 'ok', 'ok', 'accent'],
+    ['ok', 'bad', 'bad', 'bad', 'bad', 'accent'],
+    ['bad', 'bad', 'bad', 'bad', 'bad', 'accent'],
+  ];
+  rows.forEach((states, r) => {
+    const y = 22 + r * 60;
+    states.forEach((s, i) => {
+      const x = 130 + i * 88;
+      g.append(el('rect', { x, y, width: 82, height: 34, rx: 6, class: s }));
+      g.append(el('text', { x: x + 41, y: y + 22, 'text-anchor': 'middle', class: 'sub' }, labels[i]));
+    });
+  });
+  g.append(el('rect', { x: 214, y: 78, width: 90, height: 42, rx: 8, class: 'ring' }));
+})();
+</script>
+</body>
+</html>
