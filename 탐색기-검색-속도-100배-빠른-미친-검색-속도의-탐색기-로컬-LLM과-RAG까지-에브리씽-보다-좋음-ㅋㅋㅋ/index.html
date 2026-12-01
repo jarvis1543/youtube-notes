@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- yn-lock:start -->
+<style id="yn-lock">html{display:none !important}</style>
+<script>
+(function(){
+  var ok = false;
+  try { ok = localStorage.getItem('yn-unlock') === "0ae0086b8105aef35e25d0e2067cd69300646d3c0e31981f80c62860117bad90"; } catch (e) {}
+  if (ok) { var s = document.getElementById('yn-lock'); s.parentNode.removeChild(s); return; }
+  location.replace(new URL('../', location.href).pathname + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+})();
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  document.addEventListener('keydown', function(e){
+    var c = e.code, mod = e.ctrlKey || e.metaKey;
+    if (e.key === 'F12' ||
+        (mod && e.shiftKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC')) ||
+        (e.metaKey && e.altKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC' || c === 'KeyU')) ||
+        (mod && c === 'KeyU')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
+</script>
+<!-- yn-lock:end -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>탐색기 검색 속도 * 100배 빠른 미친 검색 속도의 탐색기! 로컬 LLM과 RAG까지 | 에브리씽 보다 좋음 ㅋㅋㅋ</title>
+<link rel="stylesheet" media="(prefers-color-scheme: light)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<link rel="stylesheet" media="(prefers-color-scheme: dark)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+  :root{
+    --bg:#fff; --surface:#f9fafb; --surface-2:#f2f4f6;
+    --text:#191f28; --text-sub:#4e5968; --text-mute:#8b95a1;
+    --line:#e5e8eb; --brand:#3182f6; --brand-soft:#e8f3ff;
+    --warn:#ff8a00; --warn-soft:#fff4e6;
+    --info:#00b8a9; --info-soft:#e4f8f6;
+    --ok:#03b26c; --ok-soft:#e5f8ef; --danger:#f04452; --danger-soft:#feeced;
+    /* 그림 범주색: 같은 대상(단계, 역할, 종류)은 문서 전체에서 같은 색 */
+    --c1:#c9e2ff; --c2:#ffe0b3; --c3:#c8f0d8; --c4:#f6d0f0; --c5:#fff1a8; --c6:#d9d4ff;
+    --radius:16px; --maxw:760px; --tocw:232px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#17171c; --surface:#1e1e24; --surface-2:#26262e;
+      --text:#eaeaef; --text-sub:#b0b8c1; --text-mute:#8b95a1;
+      --line:#2e2e38; --brand:#5b9dff; --brand-soft:#1b2a44;
+      --warn:#ffab4a; --warn-soft:#3a2a13;
+      --info:#4fd6c8; --info-soft:#123330;
+      --ok:#3fd68f; --ok-soft:#12301f; --danger:#ff6b76; --danger-soft:#3a1a1d;
+      --c1:#1f3d63; --c2:#5a3d12; --c3:#1c4a30; --c4:#4f2449; --c5:#4d4513; --c6:#352f66;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",
+      "Noto Sans KR","Segoe UI",Roboto,sans-serif;
+    font-size:17px; line-height:1.75; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px 96px}
+  a{color:var(--brand); text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ── 머리말 ─────────────────────────────────────────── */
+  header{padding:56px 0 28px; border-bottom:1px solid var(--line)}
+  header h1{margin:0 0 12px; font-size:34px; line-height:1.35; letter-spacing:-.03em}
+  .lede{margin:0 0 20px; font-size:18px; color:var(--text-sub)}
+  .meta{display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    font-size:14px; color:var(--text-mute)}
+  .meta .dot{opacity:.4}
+  .src-btn{display:inline-flex; align-items:center; gap:6px; margin-top:16px;
+    padding:10px 16px; border-radius:999px; background:var(--brand-soft);
+    color:var(--brand); font-size:14px; font-weight:600}
+  .src-btn:hover{text-decoration:none; filter:brightness(.97)}
+
+  /* ── 핵심 요약 ──────────────────────────────────────── */
+  .keypoints{margin:32px 0; padding:24px 26px; background:var(--surface);
+    border-radius:var(--radius)}
+  .keypoints h2{margin:0 0 14px; font-size:15px; font-weight:700; color:var(--brand);
+    letter-spacing:.02em}
+  .keypoints ol{margin:0; padding-left:20px}
+  .keypoints li{margin:8px 0; color:var(--text-sub)}
+  .keypoints li strong{color:var(--text)}
+
+  /* ── 목차 ──────────────────────────────────────────── */
+  /* 좁은 화면: 머리말 아래 상자. 넓은 화면(1100px+): 본문 오른쪽에 떠 있고,
+     지금 읽는 절이 파란색으로 표시돼요. */
+  nav.toc{margin:0 0 40px; padding:20px 24px; border:1px solid var(--line);
+    border-radius:var(--radius)}
+  nav.toc h2{margin:0 0 10px; font-size:14px; color:var(--text-mute); font-weight:600}
+  nav.toc ol{margin:0; padding-left:20px}
+  nav.toc li{margin:4px 0; font-size:15px}
+  nav.toc a{display:block; padding:3px 10px; margin-left:-10px; border-radius:8px;
+    color:var(--text-sub); line-height:1.5; transition:background .15s, color .15s}
+  nav.toc a:hover{text-decoration:none; color:var(--text)}
+  nav.toc a.active{color:var(--brand); font-weight:700; background:var(--brand-soft)}
+  @media (min-width:1100px){
+    .wrap{margin-left:max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2))}
+    nav.toc{position:fixed; z-index:20; top:72px; width:var(--tocw);
+      left:calc(max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2)) + var(--maxw) + 28px);
+      max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain;
+      margin:0; padding:14px 10px 14px 14px; background:var(--bg); scrollbar-width:thin}
+    nav.toc h2{margin-bottom:6px; font-size:13px}
+    nav.toc ol{list-style:none; padding:0}
+    nav.toc li{margin:1px 0; font-size:14px}
+    nav.toc a{margin-left:0; border-left:2px solid transparent; border-radius:0 8px 8px 0}
+    nav.toc a.active{border-left-color:var(--brand)}
+  }
+
+  /* ── 본문 ──────────────────────────────────────────── */
+  section{padding-top:16px; margin-bottom:44px; scroll-margin-top:24px}
+  section h2{margin:0 0 6px; font-size:25px; line-height:1.4; letter-spacing:-.02em}
+  section h3{margin:32px 0 6px; font-size:19px; letter-spacing:-.02em}
+  p{margin:14px 0}
+  ul,ol{padding-left:22px}
+  li{margin:6px 0}
+  strong{font-weight:700}
+
+  .stamp{display:inline-block; margin-bottom:14px; padding:3px 10px; border-radius:8px;
+    background:var(--surface-2); color:var(--text-mute);
+    font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums}
+  a.stamp:hover{background:var(--brand-soft); color:var(--brand); text-decoration:none}
+
+  :target{scroll-margin-top:24px}
+  li:target,.hit{background:var(--brand-soft); border-radius:8px; transition:background .6s}
+  .tail li.hit{padding-inline:8px; margin-inline:-8px}
+  /* 단어집·출처로 건너뛴 뒤 읽던 자리로 돌아가는 버튼 */
+  #jump-back{position:fixed; z-index:40; left:50%; transform:translateX(-50%);
+    bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+    padding:11px 18px; border:0; border-radius:999px; background:var(--brand); color:#fff;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer; touch-action:manipulation;
+    box-shadow:0 8px 24px rgba(0,0,0,.22)}
+
+  /* ── 그림 ──────────────────────────────────────────── */
+  figure{margin:28px 0}
+  figure img{width:100%; height:auto; display:block; border-radius:12px;
+    border:1px solid var(--line); background:var(--surface)}
+  figcaption{margin-top:10px; font-size:14px; color:var(--text-mute); line-height:1.6}
+  figcaption a{color:var(--text-mute); text-decoration:underline; text-underline-offset:3px}
+
+  /* ── 표 ────────────────────────────────────────────── */
+  .table-scroll{margin:26px 0; overflow-x:auto; -webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse; width:100%; min-width:460px; font-size:15.5px}
+  th,td{padding:13px 14px; text-align:left; border-bottom:1px solid var(--line);
+    vertical-align:top}
+  thead th{background:var(--surface); font-size:14px; color:var(--text-sub);
+    font-weight:700; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  /* 화면보다 긴 표: 머리글이 읽는 동안 화면 위에 따라붙어요 (스크립트가 복제해서 띄워요) */
+  .thead-float{position:fixed; z-index:30; top:env(safe-area-inset-top, 0px); overflow:hidden;
+    background:var(--bg); box-shadow:0 4px 10px -4px rgba(0,0,0,.25)}
+  .thead-float table{min-width:0; table-layout:fixed; margin:0}
+  .thead-float th{box-sizing:border-box}
+  td code{font-size:13.5px}
+
+  /* ── 용어 팝업 ─────────────────────────────────────── */
+  /* 탭·클릭하면 카드가 고정돼요. 마우스는 올리기만 해도 미리 보여요. */
+  .term{border-bottom:1.5px dotted var(--brand); color:inherit; cursor:pointer;
+    background:none; border-radius:2px}
+  .term:hover,.term.open{background:var(--brand-soft)}
+  .term:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
+  #tip{position:fixed; z-index:50; width:max-content; max-width:min(360px, calc(100vw - 24px));
+    padding:14px 16px; background:var(--bg); color:var(--text);
+    border:1px solid var(--line); border-radius:14px;
+    font-size:14.5px; line-height:1.65; letter-spacing:-.01em;
+    box-shadow:0 10px 32px rgba(0,0,0,.18); opacity:0; visibility:hidden;
+    transition:opacity .12s ease}
+  #tip.on{opacity:1; visibility:visible}
+  #tip .tt{display:block; font-weight:700; font-size:15.5px}
+  #tip .te{display:block; margin-bottom:6px; font-size:12.5px; color:var(--text-mute)}
+  #tip .go{display:inline-block; margin-top:8px; font-size:13px; font-weight:600}
+
+  /* ── 박스 두 종류 ───────────────────────────────────
+     .more — 영상에 없던 내용을 바깥 출처에서 가져온 것 (출처 링크 필수)
+     .note — 문서를 읽는 데 필요한 안내 (재구성 영상 등, 출처 없음) */
+  aside{margin:26px 0; padding:20px 22px; border-radius:var(--radius)}
+  aside .tag{display:block; margin-bottom:8px; font-size:13px; font-weight:700}
+  aside p{margin:8px 0}
+  aside p:last-child{margin-bottom:0}
+  aside .cite{font-size:13.5px; color:var(--text-sub)}
+  aside.more{background:var(--warn-soft)}
+  aside.more .tag{color:var(--warn)}
+  aside.note{background:var(--info-soft)}
+  aside.note .tag{color:var(--info)}
+  aside .table-scroll{margin:12px 0 0}
+  aside table{min-width:320px; font-size:14.5px}
+  aside th,aside td{padding:9px 12px}
+
+  /* ── 직접 그린 그림 ────────────────────────────────── */
+  figure.diagram{padding:20px; border:1px solid var(--line); border-radius:12px;
+    background:var(--surface); overflow-x:auto}
+  /* 글자 크기는 svg 에 두고 text 가 물려받아요. 그래야 text 의 font-size 속성이 이겨요. */
+  figure.diagram svg{display:block; width:100%; height:auto; min-width:460px;
+    color:var(--text); font-family:inherit; font-size:13px}
+  figure.diagram svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  figure.diagram svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:1.5}
+  figure.diagram svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  figure.diagram svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  figure.diagram svg text{fill:var(--text)}
+  figure.diagram svg text.sub{fill:var(--text-mute); font-size:11.5px}
+  figure.diagram svg text.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace; font-size:12px}
+  /* 범주색: .c1~.c6 은 칸·막대를 칠해요 */
+  svg .c1{fill:var(--c1)} svg .c2{fill:var(--c2)} svg .c3{fill:var(--c3)}
+  svg .c4{fill:var(--c4)} svg .c5{fill:var(--c5)} svg .c6{fill:var(--c6)}
+  svg .cell{stroke:var(--text-mute); stroke-width:1}
+  svg .ok{fill:var(--ok-soft); stroke:var(--ok); stroke-width:1.5}
+  svg .bad{fill:var(--danger-soft); stroke:var(--danger); stroke-width:1.5}
+  svg .ring{fill:none; stroke:var(--brand); stroke-width:2; stroke-dasharray:5 4}
+  svg .dim{opacity:.35}
+  svg .axis{stroke:var(--line); stroke-width:1}
+  svg marker path{fill:var(--text-mute); stroke:none}
+  svg .bar{fill:var(--brand)} svg .bar.alt{fill:var(--warn)}
+  figure.diagram pre.mermaid{margin:0; padding:0; border:0; background:none; text-align:center}
+
+  /* ── 직접 돌려 보기 (explore) ───────────────────────────
+     controls(버튼·슬라이더) · legend · stage(svg) · readout(현재 값·이벤트 로그) */
+  .explore{margin:28px 0; padding:18px; border:1px solid var(--line); border-radius:var(--radius);
+    background:var(--surface)}
+  .explore > .tag{display:block; margin-bottom:10px; font-size:13px; font-weight:700; color:var(--brand)}
+  .explore .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px}
+  .explore button{padding:8px 14px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); color:var(--text); font:inherit; font-size:14.5px; cursor:pointer;
+    touch-action:manipulation}
+  .explore button.primary{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600}
+  .explore button:disabled{opacity:.45; cursor:default}
+  .explore label{display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text-sub)}
+  .explore input[type=range]{width:min(220px, 60vw); accent-color:var(--brand)}
+  .explore output,.explore .val{font-variant-numeric:tabular-nums; font-weight:700; color:var(--text)}
+  .explore .legend{display:flex; flex-wrap:wrap; gap:6px 14px; margin:0 0 10px; font-size:13px; color:var(--text-sub)}
+  .explore .legend i{display:inline-block; width:12px; height:12px; margin-right:5px; border-radius:3px;
+    vertical-align:-1px; border:1px solid var(--text-mute)}
+  .explore .stage{display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:14px}
+  .explore .stage > *{min-width:0}
+  .explore svg{display:block; width:100%; height:auto; color:var(--text); font-family:inherit; font-size:13px}
+  .explore svg text{fill:var(--text)}
+  .explore svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  .explore svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:2}
+  .explore svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  .explore svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  .explore .readout{font-size:14px; color:var(--text-sub)}
+  .explore .events{max-height:220px; overflow:auto; margin:0; padding:10px 12px; list-style:none;
+    background:var(--bg); border:1px solid var(--line); border-radius:10px;
+    font-size:13px; line-height:1.55}
+  .explore .events li{margin:2px 0}
+  .explore .try{margin:14px 0 0; padding:12px 14px; background:var(--bg); border-radius:12px; font-size:15px}
+  .explore .try b{display:block; margin-bottom:4px; color:var(--brand); font-size:13px}
+  .explore .try ol{margin:0; padding-left:20px}
+  @media (max-width:640px){ .explore .stage{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ .explore *{transition:none!important; animation:none!important} }
+
+  /* ── 따라 하기 단계 · 체크리스트 ─────────────────────── */
+  ol.steps{list-style:none; counter-reset:step; padding:0; margin:20px 0}
+  ol.steps > li{counter-increment:step; position:relative; margin:0 0 14px; padding:14px 16px 14px 56px;
+    background:var(--surface); border-radius:12px}
+  ol.steps > li::before{content:counter(step); position:absolute; left:16px; top:14px; width:28px; height:28px;
+    border-radius:50%; background:var(--brand); color:#fff; font-weight:700; font-size:14px;
+    display:flex; align-items:center; justify-content:center}
+  ol.steps .done{display:block; margin-top:6px; font-size:14px; color:var(--text-mute)}
+  ol.steps .done::before{content:"확인 · "; font-weight:700; color:var(--info)}
+  ul.checklist{list-style:none; padding:0}
+  ul.checklist li{position:relative; padding-left:30px; margin:10px 0}
+  ul.checklist li::before{content:""; position:absolute; left:2px; top:6px; width:16px; height:16px;
+    border:2px solid var(--brand); border-radius:4px}
+
+  /* ── 단어집 ─────────────────────────────────────────── */
+  .g-filter{width:100%; margin:0 0 12px; padding:10px 14px; border:1px solid var(--line);
+    border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:15px}
+  dl.glossary{margin:0}
+  dl.glossary .g{padding:12px 4px; border-bottom:1px solid var(--line); scroll-margin-top:24px}
+  dl.glossary .g:target{background:var(--brand-soft); border-radius:8px; padding-inline:12px}
+  dl.glossary dt{font-weight:700}
+  dl.glossary dt .en{margin-left:8px; font-weight:400; font-size:13px; color:var(--text-mute)}
+  dl.glossary dd{margin:4px 0 0; font-size:15px; color:var(--text-sub)}
+
+  /* ── 인용 ──────────────────────────────────────────── */
+  blockquote{margin:24px 0; padding:4px 0 4px 18px; border-left:3px solid var(--line);
+    color:var(--text-sub)}
+  blockquote p{margin:6px 0}
+  blockquote cite{display:block; margin-top:8px; font-size:13.5px; color:var(--text-mute);
+    font-style:normal}
+
+  /* ── 코드 ──────────────────────────────────────────── */
+  code{padding:2px 6px; border-radius:6px; background:var(--surface-2);
+    font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,Consolas,monospace;
+    font-size:.88em}
+  pre{margin:22px 0; padding:18px 20px; border-radius:12px; background:var(--surface);
+    border:1px solid var(--line); overflow-x:auto; line-height:1.6}
+  pre code{padding:0; background:none; font-size:14px}
+  pre code.hljs{padding:0; background:none}
+
+  /* ── 꼬리말 ────────────────────────────────────────── */
+  .tail{margin-top:56px; padding-top:32px; border-top:1px solid var(--line)}
+  .tail h2{font-size:20px; margin:0 0 14px}
+  .tail + .tail{margin-top:40px}
+  .tail ol{padding-left:20px}
+  .tail li{margin:10px 0; font-size:15px; color:var(--text-sub); scroll-margin-top:24px}
+  footer{margin-top:48px; padding-top:24px; border-top:1px solid var(--line);
+    font-size:13.5px; color:var(--text-mute)}
+
+  @media (max-width:640px){
+    body{font-size:16px}
+    header{padding-top:36px}
+    header h1{font-size:27px}
+    section h2{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>탐색기 검색 속도 * 100배 빠른 미친 검색 속도의 탐색기! 로컬 LLM과 RAG까지 | 에브리씽 보다 좋음 ㅋㅋㅋ</h1>
+  <p class="lede">0.03초 파일 검색, 내 문서로 답하는 로컬 RAG, 파일을 안 옮기는 정리 보기</p>
+  <div class="meta">
+    <span>기술노트with 알렉</span><span class="dot">·</span>
+    <span>영상 09:11</span><span class="dot">·</span>
+    <span>읽는 데 약 8분</span>
+  </div>
+  <a class="src-btn" href="https://www.youtube.com/watch?v=5gMY3bIvRgo" target="_blank" rel="noopener">
+    원본 영상 보러 가기 →
+  </a>
+</header>
+
+<div class="keypoints">
+  <h2>핵심만 먼저</h2>
+  <ol>
+    <li>Technote Fast Search는 등록한 폴더를 <span class="term" data-term="색인" data-en="Index" data-desc="파일 이름과 내용을 미리 정리해 둔 찾아보기 목록이에요. 검색할 때 디스크를 처음부터 훑지 않아도 돼서 빨라요." data-g="3">색인</span>해 두고, 100만 개가 넘는 파일에서도 0.02~0.03초 만에 찾아요. 시연에서 Windows 탐색기가 2개를 찾는 동안 481개를 18.5ms에 보여 줬어요.</li>
+    <li>AI(Artificial Intelligence) 모델 메뉴에서 <span class="term" data-term="Ollama" data-en="Ollama" data-desc="내 컴퓨터에서 Gemma, Qwen 같은 오픈 모델을 내려받아 띄워 주는 실행 프로그램이에요. 이 앱은 Ollama를 엔진으로 써요." data-g="8">Ollama</span>를 설치하고 PC(Personal Computer) 메모리에 맞는 모델 하나만 받으면 <span class="term" data-term="로컬 LLM" data-en="Local LLM" data-desc="인터넷 서비스가 아니라 내 컴퓨터에서 직접 돌리는 언어 모델이에요. 문서가 PC 밖으로 나가지 않지만, 쓸 수 있는 모델 크기가 메모리에 묶여요." data-g="1">로컬 LLM(Large Language Model)</span>이 붙어요. 발표자 PC에서는 Gemma 3 4B 정도가 한계였어요.</li>
+    <li>질문하면 키워드 검색과 <span class="term" data-term="의미 검색" data-en="Semantic search" data-desc="글자가 아니라 뜻이 비슷한 문서를 찾는 검색이에요. 문장을 숫자 벡터로 바꿔 거리를 재기 때문에 &#x27;비용&#x27;으로 &#x27;예산&#x27; 문서도 찾아요." data-g="4">의미 검색</span>으로 내 문서에서 근거 조각을 고르고, 로컬 LLM이 그 조각만으로 답을 써요. 작은 모델이라 답은 단순하고, 발표자도 부가 기능이라고 해요.</li>
+    <li>'정리된 보기'는 실제 파일을 옮기지 않고 프로젝트+날짜, 번호(Jeff Su 방식), PARA(Projects, Areas, Resources, Archives) 같은 방식으로 보이는 모습만 바꿔요.</li>
+  </ol>
+</div>
+
+<nav class="toc">
+  <h2>목차</h2>
+  <ol>
+    <li><a href="#s1">100만 개 파일을 0.03초에 찾는 탐색기</a></li>
+    <li><a href="#s2">로컬 LLM 붙이기: Ollama와 모델 고르기</a></li>
+    <li><a href="#s3">RAG로 내 파일에서 답 찾기</a></li>
+    <li><a href="#s4">파일은 그대로, 보기만 정리하기</a></li>
+    <li><a href="#s5">폴더 먼저 등록하고 쓰기</a></li>
+    <li><a href="#corrections">자막 표기 바로잡기</a></li>
+    <li><a href="#glossary">이 글에 나온 용어</a></li>
+    <li><a href="#sources">참고한 곳</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="s1">
+  <a class="stamp" href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=0s" target="_blank" rel="noopener">00:00</a>
+  <h2>100만 개 파일을 0.03초에 찾는 탐색기</h2>
+<p>발표자는 Windows 탐색기 검색이 너무 느려서 이 프로그램을 직접 만들었다고 해요. 탐색기로는 결국 폴더를 하나하나 열어 가며 찾게 돼요. 어디 뒀는지 몰라서 같은 파일을 또 복사해 두는 일도 생기죠.</p>
+<p>프로그램 이름은 Technote Fast Search예요. 소개 페이지 첫 줄은 '미친 속도로 찾고, 알아서 정리해 보여 주는 탐색기'예요. 오른쪽 목록 첫 줄에 '파일 100만 개 기준 0.03초 안쪽(자체 측정)'과 초성 검색이 적혀 있어요.</p>
+<figure>
+  <img src="assets/frame-0012.webp" alt="technote.wiki 서비스·앱 페이지의 Technote Fast Search 소개. 베타, 최신 버전 0.2.0(2026-11-17), 기능 목록이 보여요">
+  <figcaption>
+    속도 숫자는 개발자 본인이 잰 값이라는 점을 페이지에도 적어 뒀어요.
+    <a href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=12s" target="_blank" rel="noopener">영상 00:12에서 보기</a>
+  </figcaption>
+</figure>
+<p>시연은 SSD(Solid State Drive)가 아닌 4TB HDD(Hard Disk Drive)인 D 드라이브에서 했어요. 파일은 100만 개가 넘어요. 왼쪽 Fast Search와 오른쪽 Windows 탐색기에 같은 검색어 '클라우드'를 넣었어요. 왼쪽 맨 아래 상태 줄에 '481개 … 18.5ms · 전체 3,651,261개 중'이 찍혀 있고, 오른쪽 탐색기는 그때 2개만 찾았어요.</p>
+<figure>
+  <img src="assets/frame-0047.webp" alt="왼쪽 Fast Search는 클라우드가 들어간 파일 481개를 18.5ms에 나열하고, 오른쪽 탐색기는 IBM Proposal 파일 2개만 보여 주는 화면">
+  <figcaption>
+    같은 드라이브, 같은 검색어인데 왼쪽은 이미 끝났고 오른쪽은 아직 찾는 중이에요.
+    <a href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=47s" target="_blank" rel="noopener">영상 00:47에서 보기</a>
+  </figcaption>
+</figure>
+<p>'기술노트'로 다시 찾았을 때도 같아요. 왼쪽은 434개를 15.9ms에 보여 줬고, 오른쪽 탐색기는 '작업 중…'에서 0개 항목이에요. 발표자는 드라이브를 한 번 걸어 두면 0.02~0.03초 수준으로 찾는다고 정리해요.</p>
+<figure>
+  <img src="assets/frame-0138.webp" alt="왼쪽 Fast Search는 기술노트 검색 결과 434개를 15.9ms에 보여 주고 오른쪽 탐색기는 작업 중 0개 항목 상태">
+  <figcaption>
+    탐색기는 검색할 때마다 디스크를 훑지만, Fast Search는 미리 만든 색인을 찾아봐요.
+    <a href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=98s" target="_blank" rel="noopener">영상 01:38에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>제목에 Everything이 나오지만 영상에서 Everything과 직접 비교하지는 않아요. 비교 상대는 Windows 탐색기뿐이에요. 또 영상 속 페이지는 0.2.0 버전이었는데, 2026년 12월 1일 기준 소개 페이지는 '최신 버전 0.4.4'이고 'macOS 15 이상 · Apple 칩 · Intel 공용' Mac 버전도 올라와 있어요. Windows 버전은 'Windows 10 / 11 (64비트)'에서 설치 없이 실행돼요.</p>
+  <p class="cite">출처: <a href="https://technote.wiki/apps" target="_blank" rel="noopener">technote.wiki 서비스·앱 페이지</a></p>
+</aside>
+</section>
+
+<section id="s2">
+  <a class="stamp" href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=102s" target="_blank" rel="noopener">01:42</a>
+  <h2>로컬 LLM 붙이기: Ollama와 모델 고르기</h2>
+<p>검색 말고 하나 더 들어간 기능이 툴바의 'AI 모델'이에요. 내 컴퓨터에서 돌아가는 로컬 LLM인데, 두 가지가 짝을 이뤄요. 하나는 LLM을 띄워 주는 실행 프로그램 Ollama이고, 다른 하나는 그 위에서 도는 모델이에요. 모델은 하나만 있으면 돼요.</p>
+<p>'AI 모델 관리' 창 맨 위에 'AI 실행 엔진(Ollama)이 설치되어 있지 않습니다'라는 줄과 '엔진 내려받아 설치' 버튼이 있어요. 버튼만 누르면 설치돼요. 아래 '의미 검색 모델' 칸에는 BGE-M3(추천), EmbeddingGemma, Nomic Embed Text가 메모리 권장량과 함께 나와요.</p>
+<figure>
+  <img src="assets/frame-0240.webp" alt="AI 모델 관리 창. Ollama 미설치 안내와 엔진 내려받아 설치 버튼, 의미 검색 모델 BGE-M3·EmbeddingGemma·Nomic Embed Text 목록. 오른쪽에 Ollama 위에 모델이 올라가는 손그림">
+  <figcaption>
+    오른쪽 손그림이 발표자가 말한 구조예요. Ollama라는 틀 안에 모델 하나가 들어가요.
+    <a href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=160s" target="_blank" rel="noopener">영상 02:40에서 보기</a>
+  </figcaption>
+</figure>
+<p>Ollama를 깔고 나면 맨 위 줄이 'AI 실행 엔진(Ollama) 실행 중'으로 바뀌고, '답변 모델' 목록에 '내려받기' 버튼이 생겨요. 모델마다 내려받기 크기와 권장 메모리가 적혀 있어요.</p>
+<figure>
+  <img src="assets/frame-0315.webp" alt="Ollama 실행 중 상태의 AI 모델 관리 창. 답변 모델 Gemma 3 4B(추천), Gemma 3 1B, EXAONE 3.5 2.4B, Qwen 3 4B, EXAONE 3.5 7.8B와 내려받기 버튼">
+  <figcaption>
+    설치 후에는 사양에 맞는 모델 하나만 골라 내려받으면 돼요.
+    <a href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=195s" target="_blank" rel="noopener">영상 03:15에서 보기</a>
+  </figcaption>
+</figure>
+<p>목록을 아래로 내리면 더 큰 모델이 이어져요. 두 화면을 합치면 이래요.</p>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>답변 모델</th><th>내려받기</th><th>권장 메모리</th><th>화면 설명</th></tr></thead>
+    <tbody>
+      <tr><td>Gemma 3 · 1B</td><td>0.8GB</td><td>4GB 이상</td><td>가장 가벼워요. 오래된 PC용, 답변은 단순해요</td></tr>
+      <tr><td>EXAONE 3.5 · 2.4B</td><td>1.6GB</td><td>8GB 이상</td><td>LG AI연구원의 한국어 특화 모델</td></tr>
+      <tr><td>Qwen 3 · 4B</td><td>2.5GB</td><td>8GB 이상</td><td>추론 기능이 있어요. 느리지만 꼼꼼해요</td></tr>
+      <tr><td>Gemma 3 · 4B (추천)</td><td>3.4GB</td><td>8GB 이상</td><td>한국어 답변 품질과 속도의 균형</td></tr>
+      <tr><td>EXAONE 3.5 · 7.8B</td><td>4.8GB</td><td>16GB 이상</td><td>한국어 특화 중형</td></tr>
+      <tr><td>Qwen 3 · 8B</td><td>5.2GB</td><td>16GB 이상</td><td>더 정확한 중형, 그래픽카드 메모리 8GB 이상 권장</td></tr>
+    </tbody>
+  </table>
+</div>
+<figure>
+  <img src="assets/frame-0500.webp" alt="답변 모델 목록 아래쪽. Gemma 3 1B, EXAONE 3.5 2.4B, Qwen 3 4B, EXAONE 3.5 7.8B, Qwen 3 8B, Gemma 3 12B가 보이는 화면">
+  <figcaption>
+    아래로 갈수록 크고 정확하지만 메모리를 많이 써요.
+    <a href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=300s" target="_blank" rel="noopener">영상 05:00에서 보기</a>
+  </figcaption>
+</figure>
+<p>발표자가 강조하는 건 '좋은 걸 받는다고 되는 게 아니다'예요. 메모리가 모자라면 아예 구동이 안 돼요. 큰 모델은 대부분 업무용 장비에서 쓰는 것이고, 자기 PC에서는 Gemma 3 4B 정도까지만 된다고 했어요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>발표자는 장비가 좋으면 더 큰 Qwen 모델을 쓸 수 있다고만 말해요. Ollama 라이브러리의 Qwen3는 0.6b(523MB)부터 4b(2.5GB), 8b(5.2GB), 14b(9.3GB), 30b(19GB), 32b(20GB), 235b(142GB)까지 있어요. 앱 목록에 없는 모델도 창 아래 '목록에 없는 모델 받기' 칸에 이름(예: gemma3:27b)을 넣어 받을 수 있어요.</p>
+  <p class="cite">출처: <a href="https://ollama.com/library/qwen3" target="_blank" rel="noopener">Ollama 라이브러리 — qwen3</a></p>
+</aside>
+</section>
+
+<section id="s3">
+  <a class="stamp" href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=201s" target="_blank" rel="noopener">03:21</a>
+  <h2>RAG로 내 파일에서 답 찾기</h2>
+<p>이 기능의 목표는 내가 쓴 문서로 하는 지식 검색이에요. ChatGPT나 Gemini, Claude로 검색하면 그 회사들이 가진 데이터에서 답을 찾죠. 여기서는 질문의 답을 내 컴퓨터에 쌓아 둔 파일 안에서 찾고 싶은 거예요. 이런 방식을 <span class="term" data-term="RAG" data-en="Retrieval-Augmented Generation" data-desc="질문과 관련된 문서 조각을 먼저 찾아 모델에게 함께 건네고, 그 조각을 근거로 답하게 하는 방식이에요. 모델이 학습하지 않은 내 파일로도 답할 수 있어요." data-g="2">RAG(Retrieval-Augmented Generation)</span>라고 해요. 회사라면 사내 KM(Knowledge Management) 시스템과 이어 쓸 수도 있다고 발표자는 말해요.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 190" role="img" aria-label="일반 AI 서비스는 회사 데이터에서, 로컬 RAG는 내 PC 파일에서 답을 찾는다는 비교">
+    <defs><marker id="arrow-rag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+    <rect class="box" x="20" y="20" width="120" height="60" rx="10"/>
+    <text x="80" y="55" text-anchor="middle">내 질문</text>
+    <rect class="c1 cell" x="230" y="20" width="160" height="60" rx="10"/>
+    <text x="310" y="46" text-anchor="middle">ChatGPT·Gemini</text>
+    <text x="310" y="66" text-anchor="middle" class="sub">Claude 같은 서비스</text>
+    <rect class="c1 cell" x="470" y="20" width="150" height="60" rx="10"/>
+    <text x="545" y="55" text-anchor="middle">그 회사의 데이터</text>
+    <rect class="box" x="20" y="110" width="120" height="60" rx="10"/>
+    <text x="80" y="145" text-anchor="middle">내 질문</text>
+    <rect class="accent" x="230" y="110" width="160" height="60" rx="10"/>
+    <text x="310" y="136" text-anchor="middle">로컬 LLM</text>
+    <text x="310" y="156" text-anchor="middle" class="sub">Ollama + 모델</text>
+    <rect class="c2 cell" x="470" y="110" width="150" height="60" rx="10"/>
+    <text x="545" y="136" text-anchor="middle">내 PC 파일</text>
+    <text x="545" y="156" text-anchor="middle" class="sub">등록한 폴더</text>
+    <path class="line" d="M142 50 h84" marker-end="url(#arrow-rag)"/>
+    <path class="line" d="M392 50 h74" marker-end="url(#arrow-rag)"/>
+    <path class="line" d="M142 140 h84" marker-end="url(#arrow-rag)"/>
+    <path class="line" d="M392 140 h74" marker-end="url(#arrow-rag)"/>
+  </svg>
+  <figcaption>발표자가 말로 대비한 두 방식이에요. 아래 줄은 질문도, 문서도, 답도 내 PC 안에서 끝나요.</figcaption>
+</figure>
+<p>화이트보드에 띄운 '3. 질문 처리 (찾은 조각만 사용)' 그림이 실제 순서예요. 위에서부터 읽으면 질문 입력, 근거 찾기, 로컬 LLM이 답 작성의 세 칸이에요. 가운데 칸에서 키워드 검색(<span class="term" data-term="BM25" data-en="Okapi BM25" data-desc="검색어가 문서에 몇 번, 얼마나 드물게 나오는지로 점수를 매기는 전통적인 키워드 검색 공식이에요." data-g="5">BM25(Best Matching 25)</span> 상위 30조각)과 의미 검색(비슷한 벡터 30조각)을 따로 돌리고, <span class="term" data-term="순위 합치기" data-en="Reciprocal Rank Fusion" data-desc="키워드 검색과 의미 검색처럼 서로 다른 검색 결과의 순위를 하나로 합치는 방법이에요. 양쪽에서 다 높게 나온 조각이 위로 올라와요." data-g="6">순위 합치기</span>(RRF(Reciprocal Rank Fusion))로 상위 6조각만 남겨요. 한 문서에서는 최대 3조각까지만 가져와요.</p>
+<figure>
+  <img src="assets/frame-0420.webp" alt="화이트보드의 3. 질문 처리 흐름도. 질문 입력, 키워드 검색 BM25와 의미 검색 벡터, 순위 합치기 RRF로 상위 6조각, 로컬 LLM이 답 작성 Qwen 3 8B. 위에 RAG라는 손글씨">
+  <figcaption>
+    맨 아래 칸의 ‘발췌 안의 내용만 근거로 답’이 핵심이에요. 답 문장 끝에 [1][2]처럼 근거 번호를 달아요.
+    <a href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=260s" target="_blank" rel="noopener">영상 04:20에서 보기</a>
+  </figcaption>
+</figure>
+<p>시연에서는 '내용도 검색'과 'AI 답변'을 켜고 '컴퓨터 구조'를 물었어요. 오른쪽 'AI 답변' 칸에 'CPU, 메모리, 디스크, I/O로 구성됩니다'라는 답과 함께, 아래 '근거' 목록에 강의 자료 pptx 6개의 경로가 붙었어요. 상태 줄을 보면 이름 222개, 내용 300개를 찾는 데 610.5ms가 걸렸고, 색인된 문서는 205,016개예요.</p>
+<figure>
+  <img src="assets/frame-0525.webp" alt="컴퓨터 구조를 검색한 Fast Search 화면. 오른쪽 AI 답변 칸에 CPU, 메모리, 디스크, I/O로 구성된다는 답과 근거 파일 6개">
+  <figcaption>
+    답은 아주 기초적이지만, 어느 파일을 보고 답했는지 번호로 바로 확인할 수 있어요.
+    <a href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=325s" target="_blank" rel="noopener">영상 05:25에서 보기</a>
+  </figcaption>
+</figure>
+<p>발표자는 이 답이 성능 낮은 모델에서 나온 것이라는 점을 감안하라고 해요. 개인 PC에서 하기엔 부담스럽고, GPU(Graphics Processing Unit) 장비가 있으면 더 큰 Qwen 3 모델로 해 볼 만하다는 정도예요. RAG는 '사실 부가적인 것'이라고 본인이 말해요. 이 프로그램의 중심은 어디까지나 검색이에요.</p>
+</section>
+
+<section id="s4">
+  <a class="stamp" href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=365s" target="_blank" rel="noopener">06:05</a>
+  <h2>파일은 그대로, 보기만 정리하기</h2>
+<p>폴더 안에 폴더가 겹겹이 있으면 정리하기 어려워요. '정리된 보기'는 전통적인 폴더 정리 기법을 골라서 보이는 모습만 바꿔 주는 기능이에요. 먼저 '프로젝트 + 날짜(추천)' 보기예요. 폴더 이름 앞에 '2010-11 문서들', '2018-04 유튜브영상'처럼 연-월이 붙어서, 최근 것이 맨 아래로 가요.</p>
+<figure>
+  <img src="assets/frame-0630.webp" alt="정리된 보기를 프로젝트 + 날짜(추천)로 바꾼 화면. 2010-11 문서들부터 2026-09 개인까지 연-월이 붙은 폴더 24개">
+  <figcaption>
+    오른쪽 위치 칸이 전부 ‘정리된 폴더’예요. 진짜 폴더가 아니라 보기 전용이라는 뜻이에요.
+    <a href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=390s" target="_blank" rel="noopener">영상 06:30에서 보기</a>
+  </figcaption>
+</figure>
+<p>다음은 '번호 01 · 02 · 03 (Jeff Su 방식)'이에요. 01 Gom믹스부터 24 하이터치소프트까지 번호가 붙어요. 발표자는 이렇게 하면 깊이(depth) 관리가 잘 된다고 해요. 안으로 들어가도 '01 유튜브_광고 … 05 이전유튜브'처럼 같은 규칙이 이어져요.</p>
+<figure>
+  <img src="assets/frame-0641.webp" alt="번호 01·02·03 Jeff Su 방식 보기. 01 Gom믹스부터 24 하이터치소프트까지 번호 붙은 폴더와 폴더별 파일 수">
+  <figcaption>
+    번호만 봐도 몇 번째 폴더인지 정해져서, 순서가 흔들리지 않아요.
+    <a href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=401s" target="_blank" rel="noopener">영상 06:41에서 보기</a>
+  </figcaption>
+</figure>
+<p>보기 목록을 펼치면 실제 폴더(있는 그대로) 말고도 9가지 방식이 있어요. 프로젝트 + 날짜(추천), 프로젝트 + 번호(00 · 10 · 20), 번호 01 · 02 · 03(Jeff Su 방식), 연도 › 프로젝트, 진행 중 · 최근 완료 · 보관, PARA(진행 중 · 관리 · 참고 · 보관), <span class="term" data-term="Johnny.Decimal" data-desc="모든 폴더와 항목에 12.12 같은 번호 ID를 붙여 위치를 찾게 하는 정리 체계예요." data-g="7">Johnny.Decimal</span>(번호 분류), 종류 + 연도, 날짜별(연 / 월)이에요.</p>
+<figure>
+  <img src="assets/frame-0647.webp" alt="정리된 보기 드롭다운. 실제 폴더, 프로젝트 + 날짜, 프로젝트 + 번호, 번호 01·02·03 Jeff Su 방식, 연도 프로젝트, 진행 중 최근 완료 보관, PARA, Johnny.Decimal, 종류 + 연도, 날짜별">
+  <figcaption>
+    맨 위 ‘실제 폴더’로 돌아가면 원래 구조 그대로 보여요.
+    <a href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=407s" target="_blank" rel="noopener">영상 06:47에서 보기</a>
+  </figcaption>
+</figure>
+<p>PARA를 고르면 work 폴더 전체가 1 Projects(진행 중), 2 Areas(관리 중), 3 Resources(참고 자료), 4 Archive(보관) 네 묶음으로 나뉘어요. 화면 맨 아래 줄에 '보기만 바뀐 것이고 실제 파일은 그대로입니다'라고 적혀 있어요.</p>
+<figure>
+  <img src="assets/frame-0659.webp" alt="PARA 보기. 1 Projects 613,051개, 2 Areas 89,534개, 3 Resources 24,418개, 4 Archive 28,121개 파일로 나뉜 화면">
+  <figcaption>
+    61만 개 파일을 네 묶음으로 나눠 보여 주지만 실제로 옮긴 파일은 하나도 없어요.
+    <a href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=419s" target="_blank" rel="noopener">영상 06:59에서 보기</a>
+  </figcaption>
+</figure>
+<p>발표자는 실제 파일을 옮기는 건 리스크가 너무 커서 절대 하지 않는다고 말해요. 정리된 보기 안에서도 바로 0.03초 검색이 돼요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>PARA는 Tiago Forte가 만든 정리법이에요. 모든 정보를 Projects(목표가 있는 단기 작업), Areas(계속 챙겨야 하는 책임), Resources(관심 주제와 참고 자료), Archives(앞의 셋에서 끝난 것) 네 칸에 나눠요. Johnny.Decimal은 모든 항목에 '12.12 Home insurance &amp; claims' 같은 번호 ID를 붙여 어디에 있는지 찾게 해 주는 체계예요.</p>
+  <p class="cite">출처: <a href="https://fortelabs.com/blog/para/" target="_blank" rel="noopener">Forte Labs — The PARA Method</a> · <a href="https://johnnydecimal.com/" target="_blank" rel="noopener">Johnny.Decimal 공식 사이트</a></p>
+</aside>
+</section>
+
+<section id="s5">
+  <a class="stamp" href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=436s" target="_blank" rel="noopener">07:16</a>
+  <h2>폴더 먼저 등록하고 쓰기</h2>
+<p>빠른 검색에는 조건이 하나 있어요. 자주 쓰는 폴더를 먼저 '폴더 추가'로 등록해 둬야 해요. 그래야 그 안의 파일을 미리 색인해 두고 빠르게 찾을 수 있어요. 발표자는 개발 폴더와 작업 파일 폴더를 미리 넣어 뒀어요. 왼쪽 트리에 보이는 work(755,124), dev(477,325), dev(1,903,585)가 등록한 폴더와 파일 수예요.</p>
+<figure>
+  <img src="assets/frame-0726.webp" alt="왼쪽 트리에 등록된 work, dev, dev 폴더와 파일 수가 보이고, 가운데에 클라우드 검색 결과가 나열된 Fast Search 화면">
+  <figcaption>
+    등록한 폴더 안에서만 0.03초 검색이 돼요. 처음 한 번 등록하는 수고가 속도의 대가예요.
+    <a href="https://www.youtube.com/watch?v=5gMY3bIvRgo&amp;t=446s" target="_blank" rel="noopener">영상 07:26에서 보기</a>
+  </figcaption>
+</figure>
+<p>AI 모델은 설치한 PC 성능에 따라 기대해 볼 만할 수도, 쓰기 어려울 수도 있어요. 발표자는 개념으로 이렇게 정리해요. Ollama를 설치하고 그 위에 맞는 LLM을 하나 올리면, 사내 Q&amp;A 시스템을 가장 간단하게 만들 수 있다는 거예요. ChatGPT에 비할 바는 아니지만, 내가 원하는 파일 안에서 먼저 답을 찾아본다는 관점이에요.</p>
+<blockquote>
+  <p>중요한 것은 이 미친 성능의 탐색기 자기가 검색하는 폴더 미리 등록하셔 가지고 정말 0.01초만에 검색되는 거 한번 보시고</p>
+  <cite>— 영상 08:21</cite>
+</blockquote>
+<p>프로그램은 technote.wiki의 서비스·앱 페이지에 Technote Fast Search라는 이름으로 올라와 있어요.</p>
+</section>
+
+<section id="corrections">
+  <h2>자막 표기 바로잡기</h2>
+<aside class="note">
+  <span class="tag">자막 관련 참고</span>
+  <p>자동생성 자막이라 영어 이름이 잘못 받아적힌 곳이 있어요. 화면과 영상에 박힌 자막을 보고 이렇게 바로잡았어요.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>자막 표기</th><th>실제</th><th>메모</th></tr></thead>
+    <tbody>
+      <tr><td>패스트 서치</td><td>Technote Fast Search</td><td>프로그램 이름</td></tr>
+      <tr><td>올라마</td><td>Ollama</td><td></td></tr>
+      <tr><td>QN</td><td>Qwen</td><td></td></tr>
+      <tr><td>젬마</td><td>Gemma</td><td></td></tr>
+      <tr><td>래그, 레그</td><td>RAG</td><td></td></tr>
+      <tr><td>로컬 에러</td><td>로컬 LLM</td><td></td></tr>
+      <tr><td>뎁 수 방식</td><td>Jeff Su 방식</td><td>정리된 보기 메뉴의 &#x27;번호 01 · 02 · 03 (Jeff Su 방식)&#x27;</td></tr>
+      <tr><td>QN 3,000대</td><td>Qwen 3점대 (추정)</td><td>영상에 박힌 자막 기준</td></tr>
+      <tr><td>업장용</td><td>업무용 (추정)</td><td></td></tr>
+      <tr><td>테크노트.위키</td><td>technote.wiki</td><td></td></tr>
+    </tbody>
+  </table></div>
+</aside>
+</section>
+</main>
+
+<div class="tail" id="glossary">
+  <h2>이 글에 나온 용어</h2>
+  <input class="g-filter" type="search" placeholder="용어 찾기" aria-label="용어 찾기">
+  <dl class="glossary">
+    <div class="g" id="g-1"><dt>로컬 LLM<span class="en">Local LLM</span></dt><dd>인터넷 서비스가 아니라 내 컴퓨터에서 직접 돌리는 언어 모델이에요. 문서가 PC 밖으로 나가지 않지만, 쓸 수 있는 모델 크기가 메모리에 묶여요.</dd></div>
+    <div class="g" id="g-3"><dt>색인<span class="en">Index</span></dt><dd>파일 이름과 내용을 미리 정리해 둔 찾아보기 목록이에요. 검색할 때 디스크를 처음부터 훑지 않아도 돼서 빨라요.</dd></div>
+    <div class="g" id="g-6"><dt>순위 합치기<span class="en">Reciprocal Rank Fusion</span></dt><dd>키워드 검색과 의미 검색처럼 서로 다른 검색 결과의 순위를 하나로 합치는 방법이에요. 양쪽에서 다 높게 나온 조각이 위로 올라와요.</dd></div>
+    <div class="g" id="g-4"><dt>의미 검색<span class="en">Semantic search</span></dt><dd>글자가 아니라 뜻이 비슷한 문서를 찾는 검색이에요. 문장을 숫자 벡터로 바꿔 거리를 재기 때문에 &#x27;비용&#x27;으로 &#x27;예산&#x27; 문서도 찾아요.</dd></div>
+    <div class="g"><dt>AI</dt><dd>Artificial Intelligence</dd></div>
+    <div class="g" id="g-5"><dt>BM25<span class="en">Okapi BM25</span></dt><dd>검색어가 문서에 몇 번, 얼마나 드물게 나오는지로 점수를 매기는 전통적인 키워드 검색 공식이에요.</dd></div>
+    <div class="g"><dt>GPU</dt><dd>Graphics Processing Unit</dd></div>
+    <div class="g"><dt>HDD</dt><dd>Hard Disk Drive</dd></div>
+    <div class="g" id="g-7"><dt>Johnny.Decimal</dt><dd>모든 폴더와 항목에 12.12 같은 번호 ID를 붙여 위치를 찾게 하는 정리 체계예요.</dd></div>
+    <div class="g"><dt>KM</dt><dd>Knowledge Management</dd></div>
+    <div class="g"><dt>LLM</dt><dd>Large Language Model</dd></div>
+    <div class="g" id="g-8"><dt>Ollama<span class="en">Ollama</span></dt><dd>내 컴퓨터에서 Gemma, Qwen 같은 오픈 모델을 내려받아 띄워 주는 실행 프로그램이에요. 이 앱은 Ollama를 엔진으로 써요.</dd></div>
+    <div class="g"><dt>PARA</dt><dd>Projects, Areas, Resources, Archives</dd></div>
+    <div class="g"><dt>PC</dt><dd>Personal Computer</dd></div>
+    <div class="g" id="g-2"><dt>RAG<span class="en">Retrieval-Augmented Generation</span></dt><dd>질문과 관련된 문서 조각을 먼저 찾아 모델에게 함께 건네고, 그 조각을 근거로 답하게 하는 방식이에요. 모델이 학습하지 않은 내 파일로도 답할 수 있어요.</dd></div>
+    <div class="g"><dt>RRF</dt><dd>Reciprocal Rank Fusion</dd></div>
+    <div class="g"><dt>SSD</dt><dd>Solid State Drive</dd></div>
+  </dl>
+</div>
+
+<div class="tail" id="sources">
+  <h2>참고한 곳</h2>
+  <ol>
+    <li id="src-1"><a href="https://www.youtube.com/watch?v=5gMY3bIvRgo" target="_blank" rel="noopener">원본 영상 — 기술노트with 알렉</a></li>
+    <li id="src-2"><a href="https://technote.wiki/apps" target="_blank" rel="noopener">technote.wiki 서비스·앱 — Technote Fast Search</a></li>
+    <li id="src-3"><a href="https://ollama.com/library/qwen3" target="_blank" rel="noopener">Ollama 라이브러리 — qwen3</a></li>
+    <li id="src-4"><a href="https://fortelabs.com/blog/para/" target="_blank" rel="noopener">Forte Labs — The PARA Method</a></li>
+    <li id="src-5"><a href="https://johnnydecimal.com/" target="_blank" rel="noopener">Johnny.Decimal 공식 사이트</a></li>
+  </ol>
+</div>
+
+<footer>2026년 12월 1일에 이 영상을 보고 정리했어요. 원본은 기술노트with 알렉 채널에 있어요.</footer>
+
+</div>
+
+<div id="tip" role="dialog" aria-live="polite"></div>
+<button type="button" id="jump-back" hidden>↩ 읽던 곳으로</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script type="module">
+  // Mermaid 다이어그램: 라이트/다크 테마를 시스템 설정에 맞춘다. 오프라인이면 소스가 그대로 보인다.
+  if (document.querySelector('pre.mermaid')) {
+    try {
+      const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+      await mermaid.run({ querySelector: 'pre.mermaid' });
+    } catch (e) { console.warn('mermaid unavailable', e); }
+  }
+</script>
+<script>
+(function () {
+  // ── 코드 하이라이트 ─────────────────────────────────
+  if (window.hljs) document.querySelectorAll('pre code[class^="language-"]').forEach(function (b) { hljs.highlightElement(b); });
+
+  // ── 용어 팝업 ───────────────────────────────────────
+  // 탭·클릭하면 카드가 고정되고, 바깥을 누르거나 Esc 로 닫혀요.
+  // 마우스는 올리기만 해도 미리 보여요(터치에서 생기는 가짜 hover 는 무시해요).
+  var tip = document.getElementById('tip');
+  var open = null, pinned = false, hideTimer = null;
+
+  function place(el) {
+    var r = el.getBoundingClientRect();
+    tip.style.left = '0px'; tip.style.top = '0px';
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), vw - tw - 12);
+    var top = r.bottom + 8;
+    if (top + th > vh - 12) top = Math.max(12, r.top - th - 8);
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function show(el) {
+    clearTimeout(hideTimer);
+    var desc = el.getAttribute('data-desc');
+    if (!desc) return;
+    if (open && open !== el) open.classList.remove('open');
+    tip.innerHTML = '';
+    var tt = document.createElement('span'); tt.className = 'tt';
+    tt.textContent = el.getAttribute('data-term') || el.textContent; tip.appendChild(tt);
+    var en = el.getAttribute('data-en');
+    if (en) { var te = document.createElement('span'); te.className = 'te'; te.textContent = en; tip.appendChild(te); }
+    tip.appendChild(document.createTextNode(desc));
+    var g = el.getAttribute('data-g');
+    if (g) {
+      tip.appendChild(document.createElement('br'));
+      var a = document.createElement('a'); a.className = 'go'; a.href = '#g-' + g; a.textContent = '용어 모음에서 보기 ↓';
+      tip.appendChild(a);
+    }
+    tip.classList.add('on'); el.classList.add('open'); open = el; place(el);
+  }
+  function hide(force) {
+    if (pinned && !force) return;
+    pinned = false;
+    if (open) open.classList.remove('open');
+    open = null; tip.classList.remove('on');
+  }
+
+  document.querySelectorAll('.term').forEach(function (el) {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && !pinned) show(el); });
+    el.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'mouse' && !pinned) hideTimer = setTimeout(function () { hide(); }, 150);
+    });
+    el.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (pinned && open === el) return hide(true);
+      show(el); pinned = true;
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
+  });
+  tip.addEventListener('pointerenter', function () { clearTimeout(hideTimer); });
+  tip.addEventListener('pointerleave', function () { if (!pinned) hideTimer = setTimeout(function () { hide(); }, 150); });
+  tip.addEventListener('click', function (e) { e.stopPropagation(); if (e.target.tagName === 'A') hide(true); });
+  document.addEventListener('click', function () { hide(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(true); });
+  window.addEventListener('scroll', function () { if (open) place(open); }, { passive: true });
+  window.addEventListener('resize', function () { if (open) place(open); });
+
+  // ── 용어 찾기 ───────────────────────────────────────
+  var gf = document.querySelector('.g-filter');
+  if (gf) gf.addEventListener('input', function () {
+    var q = gf.value.trim().toLowerCase();
+    document.querySelectorAll('dl.glossary .g').forEach(function (it) {
+      it.hidden = !!q && it.textContent.toLowerCase().indexOf(q) < 0;
+    });
+  });
+
+  // ── 긴 표의 머리글 띄우기 ─────────────────────────────
+  // 표가 화면 높이보다 길면, 머리글이 화면 위로 지나간 뒤에도 복제본이 위에 붙어 있어요.
+  // 가로로 스크롤되는 표는 복제본도 같이 움직여요.
+  document.querySelectorAll('.table-scroll').forEach(function (box) {
+    var table = box.querySelector('table'), head = table && table.tHead;
+    if (!head) return;
+    var bar = document.createElement('div'); bar.className = 'thead-float'; bar.hidden = true;
+    bar.setAttribute('aria-hidden', 'true');
+    var copy = document.createElement('table'); copy.appendChild(head.cloneNode(true));
+    bar.appendChild(copy); document.body.appendChild(bar);
+    function size() {
+      var r = box.getBoundingClientRect(), cs = getComputedStyle(table);
+      bar.style.left = r.left + 'px'; bar.style.width = box.clientWidth + 'px';
+      copy.style.width = table.offsetWidth + 'px'; copy.style.fontSize = cs.fontSize;
+      var src = head.rows[0].cells, dst = copy.tHead.rows[0].cells;
+      for (var i = 0; i < src.length && i < dst.length; i++) {
+        dst[i].style.width = src[i].getBoundingClientRect().width + 'px';
+        dst[i].style.padding = getComputedStyle(src[i]).padding;
+      }
+    }
+    function update() {
+      var r = table.getBoundingClientRect(), h = head.offsetHeight;
+      var on = table.offsetHeight > window.innerHeight && r.top < 0 && r.bottom > h * 2;
+      if (on && bar.hidden) size();
+      bar.hidden = !on;
+      if (on) copy.style.transform = 'translateX(' + (-box.scrollLeft) + 'px)';
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', function () { if (!bar.hidden) size(); update(); });
+    box.addEventListener('scroll', update, { passive: true });
+    update();
+  });
+
+  // ── 목차: 지금 읽는 절을 파란색으로 ───────────────────
+  // 화면 위쪽 40% 선을 지난 마지막 절이 '지금 읽는 절'이에요.
+  var toc = document.querySelector('nav.toc');
+  var spy = [].slice.call(document.querySelectorAll('nav.toc a[href^="#"]')).map(function (a) {
+    return { a: a, el: document.getElementById(a.getAttribute('href').slice(1)) };
+  }).filter(function (x) { return x.el; });
+  var current = null, ticking = false;
+  function markToc() {
+    ticking = false;
+    var line = window.innerHeight * 0.4, cur = null;
+    for (var i = 0; i < spy.length; i++) {
+      if (spy[i].el.getBoundingClientRect().top <= line) cur = spy[i]; else break;
+    }
+    var de = document.documentElement;
+    if (spy.length && window.scrollY + window.innerHeight >= de.scrollHeight - 4) cur = spy[spy.length - 1];
+    if (cur === current) return;
+    if (current) { current.a.classList.remove('active'); current.a.removeAttribute('aria-current'); }
+    current = cur;
+    if (!cur) return;
+    cur.a.classList.add('active'); cur.a.setAttribute('aria-current', 'location');
+    // 떠 있는 목차가 길면 지금 항목이 보이도록 목차 안에서만 굴려요.
+    if (toc && getComputedStyle(toc).position === 'fixed') {
+      var t = cur.a.offsetTop, h = toc.clientHeight;
+      if (t < toc.scrollTop + 40 || t > toc.scrollTop + h - 40) toc.scrollTop = t - h / 2;
+    }
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(markToc); }
+  }, { passive: true });
+  window.addEventListener('resize', markToc);
+  markToc();
+
+  // ── 페이지 안 이동: 주소에 #이 남고, 뒤로 가기로 읽던 자리에 돌아와요 ──
+  // 건너뛰기 전 위치를 지금 기록에 적어 두고(replaceState), 새 기록을 쌓아요(pushState).
+  // 앱 화면처럼 뒤로 가기가 안 먹는 곳을 위해 '읽던 곳으로' 버튼도 띄워요.
+  var back = document.getElementById('jump-back');
+  var returnY = null, pushed = false;
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  function flash(el) {
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 2400);
+  }
+  function go(id, smooth) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    el.scrollIntoView({ block: el.tagName === 'SECTION' || el.classList.contains('tail') ? 'start' : 'center',
+      behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+    return el;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    if (!id || !document.getElementById(id)) return;
+    e.preventDefault();
+    var fromToc = !!a.closest('nav.toc');
+    var y = window.scrollY;
+    try {
+      history.replaceState({ y: y }, '');
+      history.pushState({ to: id }, '', '#' + id);
+      pushed = true;
+    } catch (err) { pushed = false; }
+    var el = go(id, fromToc);
+    if (!fromToc) {
+      returnY = y;
+      if (el && el.tagName !== 'SECTION' && !el.classList.contains('tail')) flash(el);
+      back.hidden = false;
+    }
+  }, true);
+  back.addEventListener('click', function () {
+    if (pushed) history.back();
+    else if (returnY !== null) { window.scrollTo(0, returnY); back.hidden = true; returnY = null; }
+  });
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || {};
+    if (typeof st.y === 'number') {
+      window.scrollTo(0, st.y);
+      back.hidden = true; returnY = null;
+    } else if (st.to) {
+      var el = go(st.to, false); if (el) flash(el);
+    } else if (location.hash.length > 1) {
+      go(decodeURIComponent(location.hash.slice(1)), false);
+    } else if (returnY !== null) {
+      window.scrollTo(0, returnY); back.hidden = true; returnY = null;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- yn-lock:start -->
+<style id="yn-lock">html{display:none !important}</style>
+<script>
+(function(){
+  var ok = false;
+  try { ok = localStorage.getItem('yn-unlock') === "0ae0086b8105aef35e25d0e2067cd69300646d3c0e31981f80c62860117bad90"; } catch (e) {}
+  if (ok) { var s = document.getElementById('yn-lock'); s.parentNode.removeChild(s); return; }
+  location.replace(new URL('../', location.href).pathname + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+})();
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  document.addEventListener('keydown', function(e){
+    var c = e.code, mod = e.ctrlKey || e.metaKey;
+    if (e.key === 'F12' ||
+        (mod && e.shiftKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC')) ||
+        (e.metaKey && e.altKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC' || c === 'KeyU')) ||
+        (mod && c === 'KeyU')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
+</script>
+<!-- yn-lock:end -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIEVE - 단순하지만 강력한 모던 캐시 알고리즘</title>
+<link rel="stylesheet" media="(prefers-color-scheme: light)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<link rel="stylesheet" media="(prefers-color-scheme: dark)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+  :root{
+    --bg:#fff; --surface:#f9fafb; --surface-2:#f2f4f6;
+    --text:#191f28; --text-sub:#4e5968; --text-mute:#8b95a1;
+    --line:#e5e8eb; --brand:#3182f6; --brand-soft:#e8f3ff;
+    --warn:#ff8a00; --warn-soft:#fff4e6;
+    --info:#00b8a9; --info-soft:#e4f8f6;
+    --ok:#03b26c; --ok-soft:#e5f8ef; --danger:#f04452; --danger-soft:#feeced;
+    /* 그림 범주색: 같은 대상(단계, 역할, 종류)은 문서 전체에서 같은 색 */
+    --c1:#c9e2ff; --c2:#ffe0b3; --c3:#c8f0d8; --c4:#f6d0f0; --c5:#fff1a8; --c6:#d9d4ff;
+    --radius:16px; --maxw:760px; --tocw:232px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#17171c; --surface:#1e1e24; --surface-2:#26262e;
+      --text:#eaeaef; --text-sub:#b0b8c1; --text-mute:#8b95a1;
+      --line:#2e2e38; --brand:#5b9dff; --brand-soft:#1b2a44;
+      --warn:#ffab4a; --warn-soft:#3a2a13;
+      --info:#4fd6c8; --info-soft:#123330;
+      --ok:#3fd68f; --ok-soft:#12301f; --danger:#ff6b76; --danger-soft:#3a1a1d;
+      --c1:#1f3d63; --c2:#5a3d12; --c3:#1c4a30; --c4:#4f2449; --c5:#4d4513; --c6:#352f66;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",
+      "Noto Sans KR","Segoe UI",Roboto,sans-serif;
+    font-size:17px; line-height:1.75; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px 96px}
+  a{color:var(--brand); text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ── 머리말 ─────────────────────────────────────────── */
+  header{padding:56px 0 28px; border-bottom:1px solid var(--line)}
+  header h1{margin:0 0 12px; font-size:34px; line-height:1.35; letter-spacing:-.03em}
+  .lede{margin:0 0 20px; font-size:18px; color:var(--text-sub)}
+  .meta{display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    font-size:14px; color:var(--text-mute)}
+  .meta .dot{opacity:.4}
+  .src-btn{display:inline-flex; align-items:center; gap:6px; margin-top:16px;
+    padding:10px 16px; border-radius:999px; background:var(--brand-soft);
+    color:var(--brand); font-size:14px; font-weight:600}
+  .src-btn:hover{text-decoration:none; filter:brightness(.97)}
+
+  /* ── 핵심 요약 ──────────────────────────────────────── */
+  .keypoints{margin:32px 0; padding:24px 26px; background:var(--surface);
+    border-radius:var(--radius)}
+  .keypoints h2{margin:0 0 14px; font-size:15px; font-weight:700; color:var(--brand);
+    letter-spacing:.02em}
+  .keypoints ol{margin:0; padding-left:20px}
+  .keypoints li{margin:8px 0; color:var(--text-sub)}
+  .keypoints li strong{color:var(--text)}
+
+  /* ── 목차 ──────────────────────────────────────────── */
+  /* 좁은 화면: 머리말 아래 상자. 넓은 화면(1100px+): 본문 오른쪽에 떠 있고,
+     지금 읽는 절이 파란색으로 표시돼요. */
+  nav.toc{margin:0 0 40px; padding:20px 24px; border:1px solid var(--line);
+    border-radius:var(--radius)}
+  nav.toc h2{margin:0 0 10px; font-size:14px; color:var(--text-mute); font-weight:600}
+  nav.toc ol{margin:0; padding-left:20px}
+  nav.toc li{margin:4px 0; font-size:15px}
+  nav.toc a{display:block; padding:3px 10px; margin-left:-10px; border-radius:8px;
+    color:var(--text-sub); line-height:1.5; transition:background .15s, color .15s}
+  nav.toc a:hover{text-decoration:none; color:var(--text)}
+  nav.toc a.active{color:var(--brand); font-weight:700; background:var(--brand-soft)}
+  @media (min-width:1100px){
+    .wrap{margin-left:max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2))}
+    nav.toc{position:fixed; z-index:20; top:72px; width:var(--tocw);
+      left:calc(max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2)) + var(--maxw) + 28px);
+      max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain;
+      margin:0; padding:14px 10px 14px 14px; background:var(--bg); scrollbar-width:thin}
+    nav.toc h2{margin-bottom:6px; font-size:13px}
+    nav.toc ol{list-style:none; padding:0}
+    nav.toc li{margin:1px 0; font-size:14px}
+    nav.toc a{margin-left:0; border-left:2px solid transparent; border-radius:0 8px 8px 0}
+    nav.toc a.active{border-left-color:var(--brand)}
+  }
+
+  /* ── 본문 ──────────────────────────────────────────── */
+  section{padding-top:16px; margin-bottom:44px; scroll-margin-top:24px}
+  section h2{margin:0 0 6px; font-size:25px; line-height:1.4; letter-spacing:-.02em}
+  section h3{margin:32px 0 6px; font-size:19px; letter-spacing:-.02em}
+  p{margin:14px 0}
+  ul,ol{padding-left:22px}
+  li{margin:6px 0}
+  strong{font-weight:700}
+
+  .stamp{display:inline-block; margin-bottom:14px; padding:3px 10px; border-radius:8px;
+    background:var(--surface-2); color:var(--text-mute);
+    font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums}
+  a.stamp:hover{background:var(--brand-soft); color:var(--brand); text-decoration:none}
+
+  :target{scroll-margin-top:24px}
+  li:target,.hit{background:var(--brand-soft); border-radius:8px; transition:background .6s}
+  .tail li.hit{padding-inline:8px; margin-inline:-8px}
+  /* 단어집·출처로 건너뛴 뒤 읽던 자리로 돌아가는 버튼 */
+  #jump-back{position:fixed; z-index:40; left:50%; transform:translateX(-50%);
+    bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+    padding:11px 18px; border:0; border-radius:999px; background:var(--brand); color:#fff;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer; touch-action:manipulation;
+    box-shadow:0 8px 24px rgba(0,0,0,.22)}
+
+  /* ── 그림 ──────────────────────────────────────────── */
+  figure{margin:28px 0}
+  figure img{width:100%; height:auto; display:block; border-radius:12px;
+    border:1px solid var(--line); background:var(--surface)}
+  figcaption{margin-top:10px; font-size:14px; color:var(--text-mute); line-height:1.6}
+  figcaption a{color:var(--text-mute); text-decoration:underline; text-underline-offset:3px}
+
+  /* ── 표 ────────────────────────────────────────────── */
+  .table-scroll{margin:26px 0; overflow-x:auto; -webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse; width:100%; min-width:460px; font-size:15.5px}
+  th,td{padding:13px 14px; text-align:left; border-bottom:1px solid var(--line);
+    vertical-align:top}
+  thead th{background:var(--surface); font-size:14px; color:var(--text-sub);
+    font-weight:700; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  /* 화면보다 긴 표: 머리글이 읽는 동안 화면 위에 따라붙어요 (스크립트가 복제해서 띄워요) */
+  .thead-float{position:fixed; z-index:30; top:env(safe-area-inset-top, 0px); overflow:hidden;
+    background:var(--bg); box-shadow:0 4px 10px -4px rgba(0,0,0,.25)}
+  .thead-float table{min-width:0; table-layout:fixed; margin:0}
+  .thead-float th{box-sizing:border-box}
+  td code{font-size:13.5px}
+
+  /* ── 용어 팝업 ─────────────────────────────────────── */
+  /* 탭·클릭하면 카드가 고정돼요. 마우스는 올리기만 해도 미리 보여요. */
+  .term{border-bottom:1.5px dotted var(--brand); color:inherit; cursor:pointer;
+    background:none; border-radius:2px}
+  .term:hover,.term.open{background:var(--brand-soft)}
+  .term:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
+  #tip{position:fixed; z-index:50; width:max-content; max-width:min(360px, calc(100vw - 24px));
+    padding:14px 16px; background:var(--bg); color:var(--text);
+    border:1px solid var(--line); border-radius:14px;
+    font-size:14.5px; line-height:1.65; letter-spacing:-.01em;
+    box-shadow:0 10px 32px rgba(0,0,0,.18); opacity:0; visibility:hidden;
+    transition:opacity .12s ease}
+  #tip.on{opacity:1; visibility:visible}
+  #tip .tt{display:block; font-weight:700; font-size:15.5px}
+  #tip .te{display:block; margin-bottom:6px; font-size:12.5px; color:var(--text-mute)}
+  #tip .go{display:inline-block; margin-top:8px; font-size:13px; font-weight:600}
+
+  /* ── 박스 두 종류 ───────────────────────────────────
+     .more — 영상에 없던 내용을 바깥 출처에서 가져온 것 (출처 링크 필수)
+     .note — 문서를 읽는 데 필요한 안내 (재구성 영상 등, 출처 없음) */
+  aside{margin:26px 0; padding:20px 22px; border-radius:var(--radius)}
+  aside .tag{display:block; margin-bottom:8px; font-size:13px; font-weight:700}
+  aside p{margin:8px 0}
+  aside p:last-child{margin-bottom:0}
+  aside .cite{font-size:13.5px; color:var(--text-sub)}
+  aside.more{background:var(--warn-soft)}
+  aside.more .tag{color:var(--warn)}
+  aside.note{background:var(--info-soft)}
+  aside.note .tag{color:var(--info)}
+  aside .table-scroll{margin:12px 0 0}
+  aside table{min-width:320px; font-size:14.5px}
+  aside th,aside td{padding:9px 12px}
+
+  /* ── 직접 그린 그림 ────────────────────────────────── */
+  figure.diagram{padding:20px; border:1px solid var(--line); border-radius:12px;
+    background:var(--surface); overflow-x:auto}
+  /* 글자 크기는 svg 에 두고 text 가 물려받아요. 그래야 text 의 font-size 속성이 이겨요. */
+  figure.diagram svg{display:block; width:100%; height:auto; min-width:460px;
+    color:var(--text); font-family:inherit; font-size:13px}
+  figure.diagram svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  figure.diagram svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:1.5}
+  figure.diagram svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  figure.diagram svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  figure.diagram svg text{fill:var(--text)}
+  figure.diagram svg text.sub{fill:var(--text-mute); font-size:11.5px}
+  figure.diagram svg text.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace; font-size:12px}
+  /* 범주색: .c1~.c6 은 칸·막대를 칠해요 */
+  svg .c1{fill:var(--c1)} svg .c2{fill:var(--c2)} svg .c3{fill:var(--c3)}
+  svg .c4{fill:var(--c4)} svg .c5{fill:var(--c5)} svg .c6{fill:var(--c6)}
+  svg .cell{stroke:var(--text-mute); stroke-width:1}
+  svg .ok{fill:var(--ok-soft); stroke:var(--ok); stroke-width:1.5}
+  svg .bad{fill:var(--danger-soft); stroke:var(--danger); stroke-width:1.5}
+  svg .ring{fill:none; stroke:var(--brand); stroke-width:2; stroke-dasharray:5 4}
+  svg .dim{opacity:.35}
+  svg .axis{stroke:var(--line); stroke-width:1}
+  svg marker path{fill:var(--text-mute); stroke:none}
+  svg .bar{fill:var(--brand)} svg .bar.alt{fill:var(--warn)}
+  figure.diagram pre.mermaid{margin:0; padding:0; border:0; background:none; text-align:center}
+
+  /* ── 직접 돌려 보기 (explore) ───────────────────────────
+     controls(버튼·슬라이더) · legend · stage(svg) · readout(현재 값·이벤트 로그) */
+  .explore{margin:28px 0; padding:18px; border:1px solid var(--line); border-radius:var(--radius);
+    background:var(--surface)}
+  .explore > .tag{display:block; margin-bottom:10px; font-size:13px; font-weight:700; color:var(--brand)}
+  .explore .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px}
+  .explore button{padding:8px 14px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); color:var(--text); font:inherit; font-size:14.5px; cursor:pointer;
+    touch-action:manipulation}
+  .explore button.primary{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600}
+  .explore button:disabled{opacity:.45; cursor:default}
+  .explore label{display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text-sub)}
+  .explore input[type=range]{width:min(220px, 60vw); accent-color:var(--brand)}
+  .explore output,.explore .val{font-variant-numeric:tabular-nums; font-weight:700; color:var(--text)}
+  .explore .legend{display:flex; flex-wrap:wrap; gap:6px 14px; margin:0 0 10px; font-size:13px; color:var(--text-sub)}
+  .explore .legend i{display:inline-block; width:12px; height:12px; margin-right:5px; border-radius:3px;
+    vertical-align:-1px; border:1px solid var(--text-mute)}
+  .explore .stage{display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:14px}
+  .explore .stage > *{min-width:0}
+  .explore svg{display:block; width:100%; height:auto; color:var(--text); font-family:inherit; font-size:13px}
+  .explore svg text{fill:var(--text)}
+  .explore svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  .explore svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:2}
+  .explore svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  .explore svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  .explore .readout{font-size:14px; color:var(--text-sub)}
+  .explore .events{max-height:220px; overflow:auto; margin:0; padding:10px 12px; list-style:none;
+    background:var(--bg); border:1px solid var(--line); border-radius:10px;
+    font-size:13px; line-height:1.55}
+  .explore .events li{margin:2px 0}
+  .explore .try{margin:14px 0 0; padding:12px 14px; background:var(--bg); border-radius:12px; font-size:15px}
+  .explore .try b{display:block; margin-bottom:4px; color:var(--brand); font-size:13px}
+  .explore .try ol{margin:0; padding-left:20px}
+  @media (max-width:640px){ .explore .stage{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ .explore *{transition:none!important; animation:none!important} }
+
+  /* ── 따라 하기 단계 · 체크리스트 ─────────────────────── */
+  ol.steps{list-style:none; counter-reset:step; padding:0; margin:20px 0}
+  ol.steps > li{counter-increment:step; position:relative; margin:0 0 14px; padding:14px 16px 14px 56px;
+    background:var(--surface); border-radius:12px}
+  ol.steps > li::before{content:counter(step); position:absolute; left:16px; top:14px; width:28px; height:28px;
+    border-radius:50%; background:var(--brand); color:#fff; font-weight:700; font-size:14px;
+    display:flex; align-items:center; justify-content:center}
+  ol.steps .done{display:block; margin-top:6px; font-size:14px; color:var(--text-mute)}
+  ol.steps .done::before{content:"확인 · "; font-weight:700; color:var(--info)}
+  ul.checklist{list-style:none; padding:0}
+  ul.checklist li{position:relative; padding-left:30px; margin:10px 0}
+  ul.checklist li::before{content:""; position:absolute; left:2px; top:6px; width:16px; height:16px;
+    border:2px solid var(--brand); border-radius:4px}
+
+  /* ── 단어집 ─────────────────────────────────────────── */
+  .g-filter{width:100%; margin:0 0 12px; padding:10px 14px; border:1px solid var(--line);
+    border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:15px}
+  dl.glossary{margin:0}
+  dl.glossary .g{padding:12px 4px; border-bottom:1px solid var(--line); scroll-margin-top:24px}
+  dl.glossary .g:target{background:var(--brand-soft); border-radius:8px; padding-inline:12px}
+  dl.glossary dt{font-weight:700}
+  dl.glossary dt .en{margin-left:8px; font-weight:400; font-size:13px; color:var(--text-mute)}
+  dl.glossary dd{margin:4px 0 0; font-size:15px; color:var(--text-sub)}
+
+  /* ── 인용 ──────────────────────────────────────────── */
+  blockquote{margin:24px 0; padding:4px 0 4px 18px; border-left:3px solid var(--line);
+    color:var(--text-sub)}
+  blockquote p{margin:6px 0}
+  blockquote cite{display:block; margin-top:8px; font-size:13.5px; color:var(--text-mute);
+    font-style:normal}
+
+  /* ── 코드 ──────────────────────────────────────────── */
+  code{padding:2px 6px; border-radius:6px; background:var(--surface-2);
+    font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,Consolas,monospace;
+    font-size:.88em}
+  pre{margin:22px 0; padding:18px 20px; border-radius:12px; background:var(--surface);
+    border:1px solid var(--line); overflow-x:auto; line-height:1.6}
+  pre code{padding:0; background:none; font-size:14px}
+  pre code.hljs{padding:0; background:none}
+
+  /* ── 꼬리말 ────────────────────────────────────────── */
+  .tail{margin-top:56px; padding-top:32px; border-top:1px solid var(--line)}
+  .tail h2{font-size:20px; margin:0 0 14px}
+  .tail + .tail{margin-top:40px}
+  .tail ol{padding-left:20px}
+  .tail li{margin:10px 0; font-size:15px; color:var(--text-sub); scroll-margin-top:24px}
+  footer{margin-top:48px; padding-top:24px; border-top:1px solid var(--line);
+    font-size:13.5px; color:var(--text-mute)}
+
+  @media (max-width:640px){
+    body{font-size:16px}
+    header{padding-top:36px}
+    header h1{font-size:27px}
+    section h2{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>SIEVE - 단순하지만 강력한 모던 캐시 알고리즘</h1>
+  <p class="lede">큐 하나, 비트 하나, 포인터 하나로 LRU를 이기는 방법을 짚어요</p>
+  <div class="meta">
+    <span>쵸오비</span><span class="dot">·</span>
+    <span>영상 02:56</span><span class="dot">·</span>
+    <span>읽는 데 약 8분</span>
+  </div>
+  <a class="src-btn" href="https://www.youtube.com/watch?v=ybUZ4EhyKxg" target="_blank" rel="noopener">
+    원본 영상 보러 가기 →
+  </a>
+</header>
+
+<div class="keypoints">
+  <h2>핵심만 먼저</h2>
+  <ol>
+    <li>LRU(Least Recently Used)는 히트할 때마다 객체를 head로 옮기느라 리스트에 <span class="term" data-term="락" data-en="Lock" data-desc="여러 스레드가 같은 데이터를 동시에 고치지 못하게 한 번에 하나만 들어가게 하는 장치예요. 잡는 동안 나머지는 기다려야 해서 병목이 되기 쉬워요." data-g="2">락</span>을 걸어요. 스레드가 많을수록 이 락이 병목이에요.</li>
+    <li>웹 트래픽에는 한 번 요청되고 다시 오지 않는 <span class="term" data-term="원 히트 원더" data-en="One-hit wonder" data-desc="캐시에 한 번 요청되고 다시는 오지 않는 객체예요. 오래 붙잡고 있으면 자주 쓰는 데이터의 자리를 뺏어요." data-g="4">원 히트 원더</span>가 많아서, 새 객체를 빨리 걸러 내는 게 중요해요.</li>
+    <li>SIEVE는 히트 때 visited만 1로 바꾸고, 미스 때 hand가 tail에서 head로 가며 visited 0인 객체를 지워요.</li>
+    <li>CLOCK과 달리 살아남은 객체를 제자리에 둬서, hand가 주로 새 객체를 훑어요.</li>
+    <li>논문은 FIFO(First In, First Out) 대비 미스를 평균 21% 줄이고 16스레드 처리량은 LRU의 2배 이상이라고 해요. 단, 21%는 한 데이터셋 기준이에요.</li>
+  </ol>
+</div>
+
+<nav class="toc">
+  <h2>목차</h2>
+  <ol>
+    <li><a href="#s1">LRU는 왜 아쉬울까요?</a></li>
+    <li><a href="#s2">SIEVE는 이렇게 동작해요</a></li>
+    <li><a href="#s3">실험 결과와 단순함의 가치</a></li>
+    <li><a href="#corrections">자막 표기 바로잡기</a></li>
+    <li><a href="#glossary">이 글에 나온 용어</a></li>
+    <li><a href="#sources">참고한 곳</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="s1">
+  <a class="stamp" href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=0s" target="_blank" rel="noopener">00:00</a>
+  <h2>LRU는 왜 아쉬울까요?</h2>
+<p>LRU와 LFU(Least Frequently Used)는 컴퓨터 공학에서 가장 먼저 배우는 캐시 알고리즘이에요. 데이터베이스, 웹 서버, OS(Operating System) 페이지 교체, CDN(Content Delivery Network)까지 수십 년 동안 곳곳에서 쓰였어요. 그 뒤로도 연구는 이어졌어요. 화면 위쪽 연표를 보면 LRU-K(1993), 2Q(1994), LIRS(2002), ARC(2003), TinyLFU(2017)가 차례로 나와요. 아래 막대는 개념상의 코드 복잡도예요. 새 알고리즘이 나올수록 막대가 높아지다가, 맨 오른쪽 노란 SIEVE(2024)에서 LRU 수준으로 뚝 떨어져요.</p>
+<figure>
+  <img src="assets/frame-0029.webp" alt="LRU/LFU부터 SIEVE까지의 연표와 알고리즘별 코드 복잡도 막대, 아래에 SIEVE 논문 제목 카드">
+  <figcaption>
+    성능을 올릴수록 복잡해지던 흐름을 SIEVE가 되돌렸다는 게 영상의 출발점이에요.
+    <a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=29s" target="_blank" rel="noopener">영상 00:29에서 보기</a>
+  </figcaption>
+</figure>
+<p>아래 카드가 이 영상이 소개하는 논문이에요. 제목은 'SIEVE is Simpler than LRU'이고, NSDI(Networked Systems Design and Implementation) 2024에 실렸어요. 큐 하나만 쓰는 단순한 구현으로 이전 연구보다 높은 성능을 냈다는 게 요지예요.</p>
+<h3>LRU는 히트 때마다 락을 걸어요</h3>
+<p>캐시는 자주 쓰는 데이터를 가까이 두는 작고 빠른 저장소예요. 공간이 작으니 가득 차면 무언가를 버려야 해요. 무엇을 버릴지 정하는 규칙이 <span class="term" data-term="축출 알고리즘" data-en="Eviction algorithm" data-desc="캐시가 가득 찼을 때 무엇을 버릴지 정하는 규칙이에요. 어떤 걸 남기느냐에 따라 미스율과 속도가 달라져요." data-g="1">축출 알고리즘</span>이에요.</p>
+<p>LRU는 '최근에 쓴 순서대로 줄 세우기'예요. 아래 화면에서 왼쪽 끝이 head, 오른쪽 끝이 tail이에요. 히트한 객체는 head로 옮기고, 미스가 나면 tail에 있는 객체를 버려요.</p>
+<figure>
+  <img src="assets/frame-0044.webp" alt="C F E D B A 여섯 칸이 head에서 tail로 늘어선 LRU 리스트와 규칙 설명">
+  <figcaption>
+    LRU의 규칙은 두 줄이에요. 문제는 첫 줄, 히트할 때마다 옮긴다는 데 있어요.
+    <a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=44s" target="_blank" rel="noopener">영상 00:44에서 보기</a>
+  </figcaption>
+</figure>
+<p>객체를 옮기려면 리스트 연결을 바꿔야 해서, 그동안 리스트에 락을 걸어야 해요. 아래 화면의 자물쇠가 그 락이에요. T1이 락을 잡은 동안 T2~T5는 '대기' 상태로 줄 서 있어요. 스레드가 많아질수록 이 기다림이 병목이 돼요.</p>
+<figure>
+  <img src="assets/frame-0051.webp" alt="LRU 리스트 위에 자물쇠가 있고, 스레드 T1만 리스트에 접근하고 T2부터 T5는 대기 중인 그림">
+  <figcaption>
+    읽기만 하는 히트에서도 쓰기 락이 필요하다는 게 LRU의 약점이에요.
+    <a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=51s" target="_blank" rel="noopener">영상 00:51에서 보기</a>
+  </figcaption>
+</figure>
+<h3>한 번만 쓰이는 객체가 생각보다 많아요</h3>
+<p>현대 웹 트래픽은 대부분 <span class="term" data-term="멱법칙 분포" data-en="Power law distribution" data-desc="소수의 항목에 대부분의 요청이 몰리고, 나머지 대다수는 드물게 쓰이는 분포예요. 인기 게시물이나 인기 영상이 대표적이에요." data-g="3">멱법칙 분포</span>를 따라요. 아래 그래프에서 왼쪽 파란 막대 몇 개가 '소수의 인기 객체'이고, 오른쪽으로 길게 늘어진 노란 막대가 '가끔 요청되는 대다수'예요. X의 인기 게시물이나 유튜브의 인기 영상을 떠올리면 이해가 쉬워요.</p>
+<figure>
+  <img src="assets/frame-0100.webp" alt="요청 수를 인기순으로 그린 power law 분포 그래프. 앞쪽 파란 막대 몇 개가 높고 뒤쪽 노란 막대가 길게 낮게 이어짐">
+  <figcaption>
+    요청이 소수에 몰리니, 나머지 대다수는 캐시에 들어와도 다시 불리지 않을 가능성이 커요.
+    <a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=60s" target="_blank" rel="noopener">영상 01:00에서 보기</a>
+  </figcaption>
+</figure>
+<p>그래서 실제 캐시에는 한 번 요청되고 다시 오지 않는 객체가 많아요. 이런 객체를 원 히트 원더라고 불러요. 영상은 공개 데이터셋에서 잰 비율로 트위터 26%, MSR(Microsoft Research) 78%를 보여 줘요. 이런 객체는 빨리 쫓아낼수록 자주 쓰는 데이터를 위한 자리가 남아요.</p>
+<figure>
+  <img src="assets/frame-0120.webp" alt="공개 데이터셋 평가 결과 원 히트 원더 비율 막대. 트위터 26%, MSR 78%">
+  <figcaption>
+    빨리 내보낼수록 자주 쓰는 데이터에 공간을 줄 수 있다는 게 SIEVE 설계의 근거예요.
+    <a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=80s" target="_blank" rel="noopener">영상 01:20에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>이 두 수치는 SIEVE 논문이 아니라 같은 연구진이 SOSP(Symposium on Operating Systems Principles) 2023에 낸 S3-FIFO 논문('FIFO queues are all you need for cache eviction')에서 왔어요. 화면 아래 작은 글씨도 이 논문을 가리켜요.</p>
+  <p>원문을 보면 기준이 조금 달라요. 트위터 26%는 전체 객체의 10%만 담은 구간에서 잰 값이에요. 같은 기준에서 MSR은 75%이고, 트레이스 전체로 보면 트위터 13%, MSR 38%예요. 78%는 6,594개 트레이스에서 1% 구간을 봤을 때의 중앙값이에요. 캐시 크기는 보통 전체 객체 수보다 훨씬 작아서, 짧은 구간 기준이 실제 캐시에 더 가깝다는 게 논문의 설명이에요.</p>
+  <p class="cite">출처: <a href="https://jasony.me/publication/sosp23-s3fifo.pdf" target="_blank" rel="noopener">Yang et al., FIFO queues are all you need for cache eviction (SOSP 2023)</a></p>
+</aside>
+</section>
+
+<section id="s2">
+  <a class="stamp" href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=84s" target="_blank" rel="noopener">01:24</a>
+  <h2>SIEVE는 이렇게 동작해요</h2>
+<p>SIEVE가 LRU에 더하는 건 두 가지뿐이에요. 객체마다 visited 비트 하나, 그리고 hand라는 포인터 하나예요. 큐 자체는 평범한 FIFO 큐예요. 아래 화면에서 칸 아래 작은 숫자가 visited 값이에요. H G F E D C 중 F, D, C가 1이에요.</p>
+<figure>
+  <img src="assets/frame-0130.webp" alt="H G F E D C 여섯 칸의 FIFO 큐. 각 칸 아래 visited 값 0 0 1 0 1 1">
+  <figcaption>
+    FIFO 큐 하나에 객체마다 비트 하나. 구조는 이게 전부예요.
+    <a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=90s" target="_blank" rel="noopener">영상 01:30에서 보기</a>
+  </figcaption>
+</figure>
+<h3>히트: 비트만 바꾸고 끝</h3>
+<p>E가 다시 요청되면 E의 visited만 0에서 1로 바뀌어요. 위치는 그대로예요. 화면 아래 Go 코드에서 노랗게 칠한 줄이 <code>n.visited = true</code> 한 줄이에요. 객체를 옮기지 않으니 리스트에 락을 걸 필요가 없어요.</p>
+<figure>
+  <img src="assets/frame-0135.webp" alt="요청 E 히트 장면. E의 visited가 1로 바뀌고 위치는 그대로이며, 아래에 Get 함수 Go 코드에서 n.visited = true 줄이 강조됨">
+  <figcaption>
+    LRU와 달리 히트가 큐를 건드리지 않아서 여러 스레드가 동시에 처리할 수 있어요.
+    <a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=95s" target="_blank" rel="noopener">영상 01:35에서 보기</a>
+  </figcaption>
+</figure>
+<h3>미스: hand가 꼬리에서 머리로 훑어요</h3>
+<p>미스가 나면 hand가 tail에서 head 쪽으로 움직이며 버릴 객체를 찾아요. 규칙은 둘이에요.</p>
+<ul>
+  <li>visited가 1이면 0으로 바꾸고 지나가요.</li>
+  <li>visited가 0이면 그 자리에서 지워요.</li>
+</ul>
+<p>영상의 예시는 H G F E D C(visited 0 0 1 0 1 1)에 X가 미스로 들어오는 장면이에요. hand가 C와 D를 0으로 바꾸며 지나가고, visited가 0인 E를 지워요. 아래 화면이 그 결과예요. X는 head에 새로 들어가 있고, E가 빠진 자리 다음인 F에서 hand가 멈춰 있어요. hand는 다음 미스가 날 때까지 여기서 기다려요.</p>
+<figure>
+  <img src="assets/frame-0150.webp" alt="X H G F D C 큐 위에 hand 화살표가 F를 가리키고, 아래에 hand 이동 방향과 visited 처리 규칙이 적힌 화면">
+  <figcaption>
+    E가 지워지고 X가 head에 들어갔어요. hand는 맨 뒤로 돌아가지 않고 멈춘 자리에서 다음을 이어 가요.
+    <a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=110s" target="_blank" rel="noopener">영상 01:50에서 보기</a>
+  </figcaption>
+</figure>
+<p>이 축출 로직을 Go로 옮기면 아래처럼 10여 줄이에요. hand가 가리키는 객체부터 보고, hand가 비어 있으면 tail부터 시작해요. visited가 1인 동안 0으로 바꾸며 한 칸 앞(<code>o.prev</code>)으로 가요. 0인 객체를 찾으면 hand를 그 앞에 두고(<code>c.hand = o.prev</code>) 객체를 지워요(<code>c.remove(o)</code>).</p>
+<figure>
+  <img src="assets/frame-0206.webp" alt="sieve.go 파일의 evict 함수 전체. 마지막 c.hand = o.prev와 c.remove(o) 두 줄이 강조되고 아래에 X H G F D C 큐">
+  <figcaption>
+    화면 하단 출처 표기대로 Go 구현이고, 의사코드는 논문에서 왔어요.
+    <a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=126s" target="_blank" rel="noopener">영상 02:06에서 보기</a>
+  </figcaption>
+</figure>
+<p>직접 눌러 보면 hand가 어떻게 움직이는지 금방 감이 와요. 아래는 영상의 규칙을 그대로 옮긴 여섯 칸짜리 SIEVE 캐시예요.</p>
+<div class="explore" id="sieve-sim">
+  <span class="tag">직접 돌려 보기</span>
+  <div class="controls" data-role="keys"></div>
+  <div class="controls">
+    <button type="button" data-act="video" class="primary">영상 예시 상태로</button>
+    <button type="button" data-act="reset">비우기</button>
+  </div>
+  <div class="stage">
+    <svg viewBox="0 0 420 170" role="img" aria-label="SIEVE 캐시 여섯 칸과 visited 값, hand 위치"></svg>
+    <div class="readout">
+      <p>히트 <span class="val" data-k="hit">0</span>번 · 미스 <span class="val" data-k="miss">0</span>번</p>
+      <ol class="events"></ol>
+    </div>
+  </div>
+  <div class="try"><b>해 볼 것</b><ol>
+    <li>'영상 예시 상태로'를 누른 뒤 X를 눌러 보세요. C와 D가 0으로 바뀌고 E가 지워져요. 영상 01:50 화면과 같아요.</li>
+    <li>그 상태에서 E를 다시 눌러 보세요. 이미 지워져서 미스가 나고, hand가 F부터 이어서 훑어요.</li>
+    <li>H를 눌러 히트시켜 보세요. 비트만 1이 되고 칸은 하나도 움직이지 않아요. LRU라면 H가 head로 옮겨졌을 거예요.</li>
+  </ol></div>
+</div>
+<h3>CLOCK과 무엇이 다를까요?</h3>
+<p>1969년에 나온 CLOCK도 visited가 1이면 한 번 봐주는 '두 번째 기회'를 줘요. 차이는 살아남은 객체를 어디에 두느냐예요. 아래 화면 위쪽 CLOCK 줄을 보면 살아남은 객체를 head로 다시 넣어요. 아래쪽 SIEVE 줄은 살아남은 객체를 제자리에 둬요.</p>
+<figure>
+  <img src="assets/frame-0215.webp" alt="위쪽 CLOCK(1969) 큐는 살아남은 객체를 head로 다시 넣고, 아래쪽 SIEVE 큐는 살아남은 객체를 제자리에 두는 비교 화면">
+  <figcaption>
+    같은 두 번째 기회라도, 살아남은 객체를 옮기느냐 마느냐가 갈림길이에요.
+    <a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=135s" target="_blank" rel="noopener">영상 02:15에서 보기</a>
+  </figcaption>
+</figure>
+<p>그래서 SIEVE에서는 오래 살아남은 객체가 tail 쪽에, 새 객체가 head 쪽에 모여요. 아래 화면 SIEVE 줄 밑 설명이 바로 그 모양이에요. hand는 오래된 객체를 금방 지나쳐서 주로 새 객체를 훑게 되고, 한 번만 쓰인 객체를 빨리 걸러 내요.</p>
+<figure>
+  <img src="assets/frame-0221.webp" alt="SIEVE 큐에서 head 쪽은 새 객체, tail 쪽은 오래 살아남은 객체로 나뉘고 hand가 그 경계 근처 F를 가리키는 화면">
+  <figcaption>
+    원 히트 원더가 많은 트래픽일수록 이 성질이 효과를 내요.
+    <a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=141s" target="_blank" rel="noopener">영상 02:21에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>논문은 CLOCK, Second Chance, FIFO-Reinsertion을 같은 알고리즘의 다른 구현으로 봐요. 셋 다 큐 하나와 visited 비트를 쓰고, 새 객체를 head에 넣는 것도 SIEVE와 같아요. 논문이 꼽는 핵심 차이도 영상과 같아요. FIFO-Reinsertion은 살아남은 객체를 새 객체와 함께 head로 다시 넣고, hand는 늘 tail에 머물러요. SIEVE는 살아남은 객체를 제자리에 두고 hand가 tail에서 head로 옮겨 가요.</p>
+  <p class="cite">출처: <a href="https://www.usenix.org/conference/nsdi24/presentation/zhang-yazhuo" target="_blank" rel="noopener">Zhang et al., SIEVE is Simpler than LRU (NSDI 2024)</a></p>
+</aside>
+</section>
+
+<section id="s3">
+  <a class="stamp" href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=144s" target="_blank" rel="noopener">02:24</a>
+  <h2>실험 결과와 단순함의 가치</h2>
+<p>논문은 SIEVE를 최신 알고리즘 9개와 비교했어요. 아래 화면에 영상이 고른 숫자 세 가지가 모여 있어요.</p>
+<figure>
+  <img src="assets/frame-0243.webp" alt="SIEVE vs 최신 알고리즘 9개 결과 화면. FIFO 대비 캐시 미스 감소 평균 21%, 상위 10% 42%+, 16스레드 처리량 LRU 대비 2배 이상, 적용에 바꾼 코드 약 20줄">
+  <figcaption>
+    <span class="term" data-term="미스율" data-en="Miss ratio" data-desc="전체 요청 중 캐시에 없어서 원래 저장소까지 가야 했던 요청의 비율이에요. 낮을수록 캐시가 잘 맞힌 거예요." data-g="6">미스율</span>, 처리량, 도입 비용을 한 화면에 모았어요.
+    <a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=163s" target="_blank" rel="noopener">영상 02:43에서 보기</a>
+  </figcaption>
+</figure>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>항목</th><th>영상이 말한 결과</th></tr></thead>
+    <tbody>
+      <tr><td>FIFO 대비 캐시 미스 감소</td><td>평균 21%, <span class="term" data-term="트레이스" data-en="Trace" data-desc="실제 서비스에서 들어온 요청을 순서대로 기록한 로그예요. 캐시 알고리즘은 이걸 다시 흘려 보내며 성능을 비교해요." data-g="5">트레이스</span> 상위 10%에서는 42% 넘게</td></tr>
+      <tr><td>처리량(16스레드)</td><td>최적화된 LRU의 2배 이상</td></tr>
+      <tr><td>기존 캐시 라이브러리에 넣을 때 바꾼 코드</td><td>대부분 20줄 안팎</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>발표자는 처리량이 높은 건 구현이 단순하니 당연한 결과라고 봐요. 히트 때 락을 걸지 않는 구조가 그대로 숫자로 나온 셈이에요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>평균 21%와 상위 10% 42%는 논문 본문에서 CDN1 데이터셋을 큰 캐시 크기로 돌린 결과예요. 모든 데이터에서 나온 평균은 아니에요. 같은 조건에서 CLOCK은 FIFO 대비 평균 15%를 줄였어요. 1,559개 트레이스 전체로 보면 SIEVE는 ARC보다 미스율이 최대 63.2%, 평균 1.5% 낮았어요. 트레이스의 45% 넘는 곳에서 비교한 9개 알고리즘보다 미스율이 낮았고, 다음으로 좋은 알고리즘은 15%에 그쳤어요.</p>
+  <p>바꾼 코드 줄 수는 groupcache 21줄, mnemonist 12줄, lru-rs 16줄, lru-dict 21줄이었어요. 프로젝트 사이트에는 ClickHouse, TiDB, Ceph, BIND(Berkeley Internet Name Domain) 9 같은 시스템이 SIEVE를 쓰고 있다고 정리돼 있어요.</p>
+  <p class="cite">출처: <a href="https://www.usenix.org/conference/nsdi24/presentation/zhang-yazhuo" target="_blank" rel="noopener">Zhang et al., SIEVE is Simpler than LRU (NSDI 2024)</a> · <a href="https://cachemon.github.io/SIEVE-website/" target="_blank" rel="noopener">SIEVE 프로젝트 사이트</a></p>
+</aside>
+<h3>Raft가 떠오르는 이유</h3>
+<p>발표자는 마지막으로 Raft 합의 알고리즘 논문을 떠올려요. 아래 화면 왼쪽은 노드끼리 복잡하게 얽힌 Paxos, 오른쪽은 리더 하나로 단순하게 만든 Raft예요. 그 아래 막대는 2Q, ARC, TinyLFU로 갈수록 높아지던 복잡도가 SIEVE에서 낮아지는 모습이에요. SIEVE가 캐시에서 Raft와 같은 일을 했다는 뜻이에요.</p>
+<figure>
+  <img src="assets/frame-0255.webp" alt="위쪽에 Raft 논문 제목 카드와 Paxos 복잡한 구현, Raft 리더 하나로 단순하게 그림, 아래쪽에 2Q, ARC, TinyLFU, SIEVE 복잡도 막대와 SIEVE: 캐시에서 같은 일을 했다는 손글씨">
+  <figcaption>
+    복잡해지던 분야를 단순한 설계로 다시 정리했다는 점이 발표자가 꼽은 재미예요.
+    <a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg&amp;t=175s" target="_blank" rel="noopener">영상 02:55에서 보기</a>
+  </figcaption>
+</figure>
+<blockquote>
+  <p>SIEVE도 과거 복잡해져가는 알고리즘을 단순한 방법으로 높은 효율을 내게 만들었다는 점이 재미있었습니다.</p>
+  <cite>— 영상 02:46</cite>
+</blockquote>
+</section>
+
+<section id="corrections">
+  <h2>자막 표기 바로잡기</h2>
+<aside class="note">
+  <span class="tag">자막 관련 참고</span>
+  <p>자동생성 자막이라 영어 이름이 잘못 받아적힌 곳이 있어요. 영상에 박힌 자막과 슬라이드를 기준으로 바로잡았어요.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>자막 표기</th><th>실제</th><th>메모</th></tr></thead>
+    <tbody>
+      <tr><td>CV, 시브, 찌브</td><td>SIEVE</td><td></td></tr>
+      <tr><td>아크, 타이니, LFU</td><td>ARC, TinyLFU</td><td>화면 연표 기준</td></tr>
+      <tr><td>에딕션, 에픽션</td><td>eviction(축출)</td><td></td></tr>
+      <tr><td>파워로 분포</td><td>power law 분포</td><td></td></tr>
+      <tr><td>2원 히트 원더</td><td>이 원-히트-원더</td><td></td></tr>
+      <tr><td>P4Q, 피포</td><td>FIFO 큐, FIFO</td><td></td></tr>
+      <tr><td>비지티드, 비지T티드</td><td>visited</td><td></td></tr>
+      <tr><td>핸들하는 포인터, 핸들</td><td>hand라는 포인터, hand</td><td></td></tr>
+      <tr><td>색 객체</td><td>새 객체</td><td></td></tr>
+      <tr><td>클락</td><td>CLOCK</td><td></td></tr>
+      <tr><td>최적화된 보다</td><td>최적화된 LRU보다</td><td></td></tr>
+      <tr><td>레프트</td><td>Raft</td><td></td></tr>
+      <tr><td>팩서스</td><td>Paxos</td><td></td></tr>
+    </tbody>
+  </table></div>
+</aside>
+</section>
+</main>
+
+<div class="tail" id="glossary">
+  <h2>이 글에 나온 용어</h2>
+  <input class="g-filter" type="search" placeholder="용어 찾기" aria-label="용어 찾기">
+  <dl class="glossary">
+    <div class="g" id="g-2"><dt>락<span class="en">Lock</span></dt><dd>여러 스레드가 같은 데이터를 동시에 고치지 못하게 한 번에 하나만 들어가게 하는 장치예요. 잡는 동안 나머지는 기다려야 해서 병목이 되기 쉬워요.</dd></div>
+    <div class="g" id="g-3"><dt>멱법칙 분포<span class="en">Power law distribution</span></dt><dd>소수의 항목에 대부분의 요청이 몰리고, 나머지 대다수는 드물게 쓰이는 분포예요. 인기 게시물이나 인기 영상이 대표적이에요.</dd></div>
+    <div class="g" id="g-6"><dt>미스율<span class="en">Miss ratio</span></dt><dd>전체 요청 중 캐시에 없어서 원래 저장소까지 가야 했던 요청의 비율이에요. 낮을수록 캐시가 잘 맞힌 거예요.</dd></div>
+    <div class="g" id="g-4"><dt>원 히트 원더<span class="en">One-hit wonder</span></dt><dd>캐시에 한 번 요청되고 다시는 오지 않는 객체예요. 오래 붙잡고 있으면 자주 쓰는 데이터의 자리를 뺏어요.</dd></div>
+    <div class="g" id="g-1"><dt>축출 알고리즘<span class="en">Eviction algorithm</span></dt><dd>캐시가 가득 찼을 때 무엇을 버릴지 정하는 규칙이에요. 어떤 걸 남기느냐에 따라 미스율과 속도가 달라져요.</dd></div>
+    <div class="g" id="g-5"><dt>트레이스<span class="en">Trace</span></dt><dd>실제 서비스에서 들어온 요청을 순서대로 기록한 로그예요. 캐시 알고리즘은 이걸 다시 흘려 보내며 성능을 비교해요.</dd></div>
+    <div class="g"><dt>ARC</dt><dd>Adaptive Replacement Cache</dd></div>
+    <div class="g"><dt>BIND</dt><dd>Berkeley Internet Name Domain</dd></div>
+    <div class="g"><dt>CDN</dt><dd>Content Delivery Network</dd></div>
+    <div class="g"><dt>FIFO</dt><dd>First In, First Out</dd></div>
+    <div class="g"><dt>LFU</dt><dd>Least Frequently Used</dd></div>
+    <div class="g"><dt>LIRS</dt><dd>Low Inter-reference Recency Set</dd></div>
+    <div class="g"><dt>LRU</dt><dd>Least Recently Used</dd></div>
+    <div class="g"><dt>MSR</dt><dd>Microsoft Research</dd></div>
+    <div class="g"><dt>NSDI</dt><dd>Networked Systems Design and Implementation</dd></div>
+    <div class="g"><dt>OS</dt><dd>Operating System</dd></div>
+    <div class="g"><dt>SOSP</dt><dd>Symposium on Operating Systems Principles</dd></div>
+  </dl>
+</div>
+
+<div class="tail" id="sources">
+  <h2>참고한 곳</h2>
+  <ol>
+    <li id="src-1"><a href="https://www.youtube.com/watch?v=ybUZ4EhyKxg" target="_blank" rel="noopener">원본 영상 — 쵸오비</a></li>
+    <li id="src-2"><a href="https://www.usenix.org/conference/nsdi24/presentation/zhang-yazhuo" target="_blank" rel="noopener">Zhang et al., SIEVE is Simpler than LRU: an Efficient Turn-Key Eviction Algorithm for Web Caches (NSDI 2024)</a></li>
+    <li id="src-3"><a href="https://cachemon.github.io/SIEVE-website/" target="_blank" rel="noopener">SIEVE 프로젝트 사이트</a></li>
+    <li id="src-4"><a href="https://jasony.me/publication/sosp23-s3fifo.pdf" target="_blank" rel="noopener">Yang et al., FIFO queues are all you need for cache eviction (SOSP 2023)</a></li>
+  </ol>
+</div>
+
+<footer>2026년 12월 1일에 이 영상을 보고 정리했어요. 원본은 쵸오비 채널에 있어요.</footer>
+
+</div>
+
+<div id="tip" role="dialog" aria-live="polite"></div>
+<button type="button" id="jump-back" hidden>↩ 읽던 곳으로</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script type="module">
+  // Mermaid 다이어그램: 라이트/다크 테마를 시스템 설정에 맞춘다. 오프라인이면 소스가 그대로 보인다.
+  if (document.querySelector('pre.mermaid')) {
+    try {
+      const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+      await mermaid.run({ querySelector: 'pre.mermaid' });
+    } catch (e) { console.warn('mermaid unavailable', e); }
+  }
+</script>
+<script>
+(function () {
+  // ── 코드 하이라이트 ─────────────────────────────────
+  if (window.hljs) document.querySelectorAll('pre code[class^="language-"]').forEach(function (b) { hljs.highlightElement(b); });
+
+  // ── 용어 팝업 ───────────────────────────────────────
+  // 탭·클릭하면 카드가 고정되고, 바깥을 누르거나 Esc 로 닫혀요.
+  // 마우스는 올리기만 해도 미리 보여요(터치에서 생기는 가짜 hover 는 무시해요).
+  var tip = document.getElementById('tip');
+  var open = null, pinned = false, hideTimer = null;
+
+  function place(el) {
+    var r = el.getBoundingClientRect();
+    tip.style.left = '0px'; tip.style.top = '0px';
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), vw - tw - 12);
+    var top = r.bottom + 8;
+    if (top + th > vh - 12) top = Math.max(12, r.top - th - 8);
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function show(el) {
+    clearTimeout(hideTimer);
+    var desc = el.getAttribute('data-desc');
+    if (!desc) return;
+    if (open && open !== el) open.classList.remove('open');
+    tip.innerHTML = '';
+    var tt = document.createElement('span'); tt.className = 'tt';
+    tt.textContent = el.getAttribute('data-term') || el.textContent; tip.appendChild(tt);
+    var en = el.getAttribute('data-en');
+    if (en) { var te = document.createElement('span'); te.className = 'te'; te.textContent = en; tip.appendChild(te); }
+    tip.appendChild(document.createTextNode(desc));
+    var g = el.getAttribute('data-g');
+    if (g) {
+      tip.appendChild(document.createElement('br'));
+      var a = document.createElement('a'); a.className = 'go'; a.href = '#g-' + g; a.textContent = '용어 모음에서 보기 ↓';
+      tip.appendChild(a);
+    }
+    tip.classList.add('on'); el.classList.add('open'); open = el; place(el);
+  }
+  function hide(force) {
+    if (pinned && !force) return;
+    pinned = false;
+    if (open) open.classList.remove('open');
+    open = null; tip.classList.remove('on');
+  }
+
+  document.querySelectorAll('.term').forEach(function (el) {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && !pinned) show(el); });
+    el.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'mouse' && !pinned) hideTimer = setTimeout(function () { hide(); }, 150);
+    });
+    el.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (pinned && open === el) return hide(true);
+      show(el); pinned = true;
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
+  });
+  tip.addEventListener('pointerenter', function () { clearTimeout(hideTimer); });
+  tip.addEventListener('pointerleave', function () { if (!pinned) hideTimer = setTimeout(function () { hide(); }, 150); });
+  tip.addEventListener('click', function (e) { e.stopPropagation(); if (e.target.tagName === 'A') hide(true); });
+  document.addEventListener('click', function () { hide(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(true); });
+  window.addEventListener('scroll', function () { if (open) place(open); }, { passive: true });
+  window.addEventListener('resize', function () { if (open) place(open); });
+
+  // ── 용어 찾기 ───────────────────────────────────────
+  var gf = document.querySelector('.g-filter');
+  if (gf) gf.addEventListener('input', function () {
+    var q = gf.value.trim().toLowerCase();
+    document.querySelectorAll('dl.glossary .g').forEach(function (it) {
+      it.hidden = !!q && it.textContent.toLowerCase().indexOf(q) < 0;
+    });
+  });
+
+  // ── 긴 표의 머리글 띄우기 ─────────────────────────────
+  // 표가 화면 높이보다 길면, 머리글이 화면 위로 지나간 뒤에도 복제본이 위에 붙어 있어요.
+  // 가로로 스크롤되는 표는 복제본도 같이 움직여요.
+  document.querySelectorAll('.table-scroll').forEach(function (box) {
+    var table = box.querySelector('table'), head = table && table.tHead;
+    if (!head) return;
+    var bar = document.createElement('div'); bar.className = 'thead-float'; bar.hidden = true;
+    bar.setAttribute('aria-hidden', 'true');
+    var copy = document.createElement('table'); copy.appendChild(head.cloneNode(true));
+    bar.appendChild(copy); document.body.appendChild(bar);
+    function size() {
+      var r = box.getBoundingClientRect(), cs = getComputedStyle(table);
+      bar.style.left = r.left + 'px'; bar.style.width = box.clientWidth + 'px';
+      copy.style.width = table.offsetWidth + 'px'; copy.style.fontSize = cs.fontSize;
+      var src = head.rows[0].cells, dst = copy.tHead.rows[0].cells;
+      for (var i = 0; i < src.length && i < dst.length; i++) {
+        dst[i].style.width = src[i].getBoundingClientRect().width + 'px';
+        dst[i].style.padding = getComputedStyle(src[i]).padding;
+      }
+    }
+    function update() {
+      var r = table.getBoundingClientRect(), h = head.offsetHeight;
+      var on = table.offsetHeight > window.innerHeight && r.top < 0 && r.bottom > h * 2;
+      if (on && bar.hidden) size();
+      bar.hidden = !on;
+      if (on) copy.style.transform = 'translateX(' + (-box.scrollLeft) + 'px)';
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', function () { if (!bar.hidden) size(); update(); });
+    box.addEventListener('scroll', update, { passive: true });
+    update();
+  });
+
+  // ── 목차: 지금 읽는 절을 파란색으로 ───────────────────
+  // 화면 위쪽 40% 선을 지난 마지막 절이 '지금 읽는 절'이에요.
+  var toc = document.querySelector('nav.toc');
+  var spy = [].slice.call(document.querySelectorAll('nav.toc a[href^="#"]')).map(function (a) {
+    return { a: a, el: document.getElementById(a.getAttribute('href').slice(1)) };
+  }).filter(function (x) { return x.el; });
+  var current = null, ticking = false;
+  function markToc() {
+    ticking = false;
+    var line = window.innerHeight * 0.4, cur = null;
+    for (var i = 0; i < spy.length; i++) {
+      if (spy[i].el.getBoundingClientRect().top <= line) cur = spy[i]; else break;
+    }
+    var de = document.documentElement;
+    if (spy.length && window.scrollY + window.innerHeight >= de.scrollHeight - 4) cur = spy[spy.length - 1];
+    if (cur === current) return;
+    if (current) { current.a.classList.remove('active'); current.a.removeAttribute('aria-current'); }
+    current = cur;
+    if (!cur) return;
+    cur.a.classList.add('active'); cur.a.setAttribute('aria-current', 'location');
+    // 떠 있는 목차가 길면 지금 항목이 보이도록 목차 안에서만 굴려요.
+    if (toc && getComputedStyle(toc).position === 'fixed') {
+      var t = cur.a.offsetTop, h = toc.clientHeight;
+      if (t < toc.scrollTop + 40 || t > toc.scrollTop + h - 40) toc.scrollTop = t - h / 2;
+    }
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(markToc); }
+  }, { passive: true });
+  window.addEventListener('resize', markToc);
+  markToc();
+
+  // ── 페이지 안 이동: 주소에 #이 남고, 뒤로 가기로 읽던 자리에 돌아와요 ──
+  // 건너뛰기 전 위치를 지금 기록에 적어 두고(replaceState), 새 기록을 쌓아요(pushState).
+  // 앱 화면처럼 뒤로 가기가 안 먹는 곳을 위해 '읽던 곳으로' 버튼도 띄워요.
+  var back = document.getElementById('jump-back');
+  var returnY = null, pushed = false;
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  function flash(el) {
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 2400);
+  }
+  function go(id, smooth) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    el.scrollIntoView({ block: el.tagName === 'SECTION' || el.classList.contains('tail') ? 'start' : 'center',
+      behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+    return el;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    if (!id || !document.getElementById(id)) return;
+    e.preventDefault();
+    var fromToc = !!a.closest('nav.toc');
+    var y = window.scrollY;
+    try {
+      history.replaceState({ y: y }, '');
+      history.pushState({ to: id }, '', '#' + id);
+      pushed = true;
+    } catch (err) { pushed = false; }
+    var el = go(id, fromToc);
+    if (!fromToc) {
+      returnY = y;
+      if (el && el.tagName !== 'SECTION' && !el.classList.contains('tail')) flash(el);
+      back.hidden = false;
+    }
+  }, true);
+  back.addEventListener('click', function () {
+    if (pushed) history.back();
+    else if (returnY !== null) { window.scrollTo(0, returnY); back.hidden = true; returnY = null; }
+  });
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || {};
+    if (typeof st.y === 'number') {
+      window.scrollTo(0, st.y);
+      back.hidden = true; returnY = null;
+    } else if (st.to) {
+      var el = go(st.to, false); if (el) flash(el);
+    } else if (location.hash.length > 1) {
+      go(decodeURIComponent(location.hash.slice(1)), false);
+    } else if (returnY !== null) {
+      window.scrollTo(0, returnY); back.hidden = true; returnY = null;
+    }
+  });
+})();
+</script>
+<script>
+// widgets/sieve.js
+// SIEVE simulator: the rules shown in the video (hit sets visited, miss sweeps from tail to head)
+(() => {
+  const root = document.getElementById('sieve-sim');
+  if (!root) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const CAP = 6;
+  const svg = root.querySelector('svg');
+  const events = root.querySelector('.events');
+  const cnt = { hit: root.querySelector('[data-k=hit]'), miss: root.querySelector('[data-k=miss]') };
+  let q, hand, hits, misses;
+
+  function reset() { q = []; hand = null; hits = 0; misses = 0; events.innerHTML = ''; }
+  function videoState() {
+    reset();
+    q = [['H',0],['G',0],['F',1],['E',0],['D',1],['C',1]].map(([k, v]) => ({ k, v }));
+    log('영상 01:29 화면 상태예요. hand는 아직 없어서 tail부터 시작해요.');
+  }
+  function log(t) {
+    const li = document.createElement('li');
+    li.textContent = t;
+    events.prepend(li);
+    while (events.children.length > 6) events.lastChild.remove();
+  }
+  function evict() {
+    let i = hand === null ? q.length - 1 : q.findIndex(o => o.k === hand);
+    const passed = [];
+    while (q[i].v) {
+      q[i].v = 0; passed.push(q[i].k);
+      i -= 1;
+      if (i < 0) i = q.length - 1;
+    }
+    const victim = q[i];
+    hand = i - 1 >= 0 ? q[i - 1].k : null;
+    q.splice(i, 1);
+    return { victim: victim.k, passed };
+  }
+  function request(k) {
+    const o = q.find(x => x.k === k);
+    if (o) {
+      hits += 1; o.v = 1;
+      log(k + ' 히트: visited만 1로 바꿨어요. 칸은 그대로예요.');
+    } else {
+      misses += 1;
+      let msg = k + ' 미스: ';
+      if (q.length >= CAP) {
+        const r = evict();
+        if (r.passed.length) msg += r.passed.join(', ') + '를 0으로 바꾸며 지나가고 ';
+        msg += r.victim + '를 지웠어요. ';
+      }
+      q.unshift({ k, v: 0 });
+      msg += k + '는 head에 들어가요.';
+      log(msg);
+    }
+    draw();
+  }
+  function draw() {
+    svg.replaceChildren();
+    const x0 = 20, w = 56, gap = 8, y = 60;
+    svg.append(el('defs', {}, undefined));
+    svg.firstChild.append(Object.assign(el('marker', { id: 'arrow-sieve', viewBox: '0 0 10 10', refX: 5, refY: 9, markerWidth: 6, markerHeight: 6, orient: 'auto' }), {}));
+    svg.firstChild.firstChild.append(el('path', { d: 'M0 0 L10 0 L5 10 z' }));
+    for (let i = 0; i < CAP; i++) {
+      const x = x0 + i * (w + gap);
+      const o = q[i];
+      svg.append(el('rect', { x, y, width: w, height: 44, rx: 8, class: o ? 'box' : 'box dim' }));
+      if (o) {
+        svg.append(el('text', { x: x + w / 2, y: y + 28, 'text-anchor': 'middle' }, o.k));
+        svg.append(el('rect', { x: x + w / 2 - 12, y: y + 52, width: 24, height: 20, rx: 4, class: o.v ? 'accent' : 'box' }));
+        svg.append(el('text', { x: x + w / 2, y: y + 66, 'text-anchor': 'middle', class: 'sub' }, String(o.v)));
+        if (o.k === hand) {
+          svg.append(el('text', { x: x + w / 2, y: 22, 'text-anchor': 'middle', class: 'sub' }, 'hand'));
+          svg.append(el('path', { d: 'M' + (x + w / 2) + ' 28 V' + (y - 6), class: 'hot', 'marker-end': 'url(#arrow-sieve)' }));
+        }
+      }
+    }
+    svg.append(el('text', { x: x0, y: 160, class: 'sub' }, 'head (새 객체)'));
+    svg.append(el('text', { x: x0 + CAP * (w + gap) - gap, y: 160, 'text-anchor': 'end', class: 'sub' }, 'tail'));
+    cnt.hit.textContent = hits; cnt.miss.textContent = misses;
+  }
+  const keys = root.querySelector('[data-role=keys]');
+  'ABCDEFGHX'.split('').forEach(k => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = k; b.setAttribute('aria-label', k + ' 요청');
+    b.addEventListener('click', () => request(k));
+    keys.append(b);
+  });
+  root.querySelector('[data-act=video]').addEventListener('click', () => { videoState(); draw(); });
+  root.querySelector('[data-act=reset]').addEventListener('click', () => { reset(); draw(); });
+  videoState();
+  draw();
+})();
+</script>
+</body>
+</html>
