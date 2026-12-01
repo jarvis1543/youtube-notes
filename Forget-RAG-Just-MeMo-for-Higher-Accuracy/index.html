@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- yn-lock:start -->
+<style id="yn-lock">html{display:none !important}</style>
+<script>
+(function(){
+  var ok = false;
+  try { ok = localStorage.getItem('yn-unlock') === "0ae0086b8105aef35e25d0e2067cd69300646d3c0e31981f80c62860117bad90"; } catch (e) {}
+  if (ok) { var s = document.getElementById('yn-lock'); s.parentNode.removeChild(s); return; }
+  location.replace(new URL('../', location.href).pathname + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+})();
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  document.addEventListener('keydown', function(e){
+    var c = e.code, mod = e.ctrlKey || e.metaKey;
+    if (e.key === 'F12' ||
+        (mod && e.shiftKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC')) ||
+        (e.metaKey && e.altKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC' || c === 'KeyU')) ||
+        (mod && c === 'KeyU')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
+</script>
+<!-- yn-lock:end -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forget RAG, Just MeMo for Higher Accuracy?</title>
+<link rel="stylesheet" media="(prefers-color-scheme: light)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<link rel="stylesheet" media="(prefers-color-scheme: dark)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+  :root{
+    --bg:#fff; --surface:#f9fafb; --surface-2:#f2f4f6;
+    --text:#191f28; --text-sub:#4e5968; --text-mute:#8b95a1;
+    --line:#e5e8eb; --brand:#3182f6; --brand-soft:#e8f3ff;
+    --warn:#ff8a00; --warn-soft:#fff4e6;
+    --info:#00b8a9; --info-soft:#e4f8f6;
+    --ok:#03b26c; --ok-soft:#e5f8ef; --danger:#f04452; --danger-soft:#feeced;
+    /* 그림 범주색: 같은 대상(단계, 역할, 종류)은 문서 전체에서 같은 색 */
+    --c1:#c9e2ff; --c2:#ffe0b3; --c3:#c8f0d8; --c4:#f6d0f0; --c5:#fff1a8; --c6:#d9d4ff;
+    --radius:16px; --maxw:760px; --tocw:232px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#17171c; --surface:#1e1e24; --surface-2:#26262e;
+      --text:#eaeaef; --text-sub:#b0b8c1; --text-mute:#8b95a1;
+      --line:#2e2e38; --brand:#5b9dff; --brand-soft:#1b2a44;
+      --warn:#ffab4a; --warn-soft:#3a2a13;
+      --info:#4fd6c8; --info-soft:#123330;
+      --ok:#3fd68f; --ok-soft:#12301f; --danger:#ff6b76; --danger-soft:#3a1a1d;
+      --c1:#1f3d63; --c2:#5a3d12; --c3:#1c4a30; --c4:#4f2449; --c5:#4d4513; --c6:#352f66;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",
+      "Noto Sans KR","Segoe UI",Roboto,sans-serif;
+    font-size:17px; line-height:1.75; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px 96px}
+  a{color:var(--brand); text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ── 머리말 ─────────────────────────────────────────── */
+  header{padding:56px 0 28px; border-bottom:1px solid var(--line)}
+  header h1{margin:0 0 12px; font-size:34px; line-height:1.35; letter-spacing:-.03em}
+  .lede{margin:0 0 20px; font-size:18px; color:var(--text-sub)}
+  .meta{display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    font-size:14px; color:var(--text-mute)}
+  .meta .dot{opacity:.4}
+  .src-btn{display:inline-flex; align-items:center; gap:6px; margin-top:16px;
+    padding:10px 16px; border-radius:999px; background:var(--brand-soft);
+    color:var(--brand); font-size:14px; font-weight:600}
+  .src-btn:hover{text-decoration:none; filter:brightness(.97)}
+
+  /* ── 핵심 요약 ──────────────────────────────────────── */
+  .keypoints{margin:32px 0; padding:24px 26px; background:var(--surface);
+    border-radius:var(--radius)}
+  .keypoints h2{margin:0 0 14px; font-size:15px; font-weight:700; color:var(--brand);
+    letter-spacing:.02em}
+  .keypoints ol{margin:0; padding-left:20px}
+  .keypoints li{margin:8px 0; color:var(--text-sub)}
+  .keypoints li strong{color:var(--text)}
+
+  /* ── 목차 ──────────────────────────────────────────── */
+  /* 좁은 화면: 머리말 아래 상자. 넓은 화면(1100px+): 본문 오른쪽에 떠 있고,
+     지금 읽는 절이 파란색으로 표시돼요. */
+  nav.toc{margin:0 0 40px; padding:20px 24px; border:1px solid var(--line);
+    border-radius:var(--radius)}
+  nav.toc h2{margin:0 0 10px; font-size:14px; color:var(--text-mute); font-weight:600}
+  nav.toc ol{margin:0; padding-left:20px}
+  nav.toc li{margin:4px 0; font-size:15px}
+  nav.toc a{display:block; padding:3px 10px; margin-left:-10px; border-radius:8px;
+    color:var(--text-sub); line-height:1.5; transition:background .15s, color .15s}
+  nav.toc a:hover{text-decoration:none; color:var(--text)}
+  nav.toc a.active{color:var(--brand); font-weight:700; background:var(--brand-soft)}
+  @media (min-width:1100px){
+    .wrap{margin-left:max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2))}
+    nav.toc{position:fixed; z-index:20; top:72px; width:var(--tocw);
+      left:calc(max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2)) + var(--maxw) + 28px);
+      max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain;
+      margin:0; padding:14px 10px 14px 14px; background:var(--bg); scrollbar-width:thin}
+    nav.toc h2{margin-bottom:6px; font-size:13px}
+    nav.toc ol{list-style:none; padding:0}
+    nav.toc li{margin:1px 0; font-size:14px}
+    nav.toc a{margin-left:0; border-left:2px solid transparent; border-radius:0 8px 8px 0}
+    nav.toc a.active{border-left-color:var(--brand)}
+  }
+
+  /* ── 본문 ──────────────────────────────────────────── */
+  section{padding-top:16px; margin-bottom:44px; scroll-margin-top:24px}
+  section h2{margin:0 0 6px; font-size:25px; line-height:1.4; letter-spacing:-.02em}
+  section h3{margin:32px 0 6px; font-size:19px; letter-spacing:-.02em}
+  p{margin:14px 0}
+  ul,ol{padding-left:22px}
+  li{margin:6px 0}
+  strong{font-weight:700}
+
+  .stamp{display:inline-block; margin-bottom:14px; padding:3px 10px; border-radius:8px;
+    background:var(--surface-2); color:var(--text-mute);
+    font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums}
+  a.stamp:hover{background:var(--brand-soft); color:var(--brand); text-decoration:none}
+
+  :target{scroll-margin-top:24px}
+  li:target,.hit{background:var(--brand-soft); border-radius:8px; transition:background .6s}
+  .tail li.hit{padding-inline:8px; margin-inline:-8px}
+  /* 단어집·출처로 건너뛴 뒤 읽던 자리로 돌아가는 버튼 */
+  #jump-back{position:fixed; z-index:40; left:50%; transform:translateX(-50%);
+    bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+    padding:11px 18px; border:0; border-radius:999px; background:var(--brand); color:#fff;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer; touch-action:manipulation;
+    box-shadow:0 8px 24px rgba(0,0,0,.22)}
+
+  /* ── 그림 ──────────────────────────────────────────── */
+  figure{margin:28px 0}
+  figure img{width:100%; height:auto; display:block; border-radius:12px;
+    border:1px solid var(--line); background:var(--surface)}
+  figcaption{margin-top:10px; font-size:14px; color:var(--text-mute); line-height:1.6}
+  figcaption a{color:var(--text-mute); text-decoration:underline; text-underline-offset:3px}
+
+  /* ── 표 ────────────────────────────────────────────── */
+  .table-scroll{margin:26px 0; overflow-x:auto; -webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse; width:100%; min-width:460px; font-size:15.5px}
+  th,td{padding:13px 14px; text-align:left; border-bottom:1px solid var(--line);
+    vertical-align:top}
+  thead th{background:var(--surface); font-size:14px; color:var(--text-sub);
+    font-weight:700; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  /* 화면보다 긴 표: 머리글이 읽는 동안 화면 위에 따라붙어요 (스크립트가 복제해서 띄워요) */
+  .thead-float{position:fixed; z-index:30; top:env(safe-area-inset-top, 0px); overflow:hidden;
+    background:var(--bg); box-shadow:0 4px 10px -4px rgba(0,0,0,.25)}
+  .thead-float table{min-width:0; table-layout:fixed; margin:0}
+  .thead-float th{box-sizing:border-box}
+  td code{font-size:13.5px}
+
+  /* ── 용어 팝업 ─────────────────────────────────────── */
+  /* 탭·클릭하면 카드가 고정돼요. 마우스는 올리기만 해도 미리 보여요. */
+  .term{border-bottom:1.5px dotted var(--brand); color:inherit; cursor:pointer;
+    background:none; border-radius:2px}
+  .term:hover,.term.open{background:var(--brand-soft)}
+  .term:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
+  #tip{position:fixed; z-index:50; width:max-content; max-width:min(360px, calc(100vw - 24px));
+    padding:14px 16px; background:var(--bg); color:var(--text);
+    border:1px solid var(--line); border-radius:14px;
+    font-size:14.5px; line-height:1.65; letter-spacing:-.01em;
+    box-shadow:0 10px 32px rgba(0,0,0,.18); opacity:0; visibility:hidden;
+    transition:opacity .12s ease}
+  #tip.on{opacity:1; visibility:visible}
+  #tip .tt{display:block; font-weight:700; font-size:15.5px}
+  #tip .te{display:block; margin-bottom:6px; font-size:12.5px; color:var(--text-mute)}
+  #tip .go{display:inline-block; margin-top:8px; font-size:13px; font-weight:600}
+
+  /* ── 박스 두 종류 ───────────────────────────────────
+     .more — 영상에 없던 내용을 바깥 출처에서 가져온 것 (출처 링크 필수)
+     .note — 문서를 읽는 데 필요한 안내 (재구성 영상 등, 출처 없음) */
+  aside{margin:26px 0; padding:20px 22px; border-radius:var(--radius)}
+  aside .tag{display:block; margin-bottom:8px; font-size:13px; font-weight:700}
+  aside p{margin:8px 0}
+  aside p:last-child{margin-bottom:0}
+  aside .cite{font-size:13.5px; color:var(--text-sub)}
+  aside.more{background:var(--warn-soft)}
+  aside.more .tag{color:var(--warn)}
+  aside.note{background:var(--info-soft)}
+  aside.note .tag{color:var(--info)}
+  aside .table-scroll{margin:12px 0 0}
+  aside table{min-width:320px; font-size:14.5px}
+  aside th,aside td{padding:9px 12px}
+
+  /* ── 직접 그린 그림 ────────────────────────────────── */
+  figure.diagram{padding:20px; border:1px solid var(--line); border-radius:12px;
+    background:var(--surface); overflow-x:auto}
+  /* 글자 크기는 svg 에 두고 text 가 물려받아요. 그래야 text 의 font-size 속성이 이겨요. */
+  figure.diagram svg{display:block; width:100%; height:auto; min-width:460px;
+    color:var(--text); font-family:inherit; font-size:13px}
+  figure.diagram svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  figure.diagram svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:1.5}
+  figure.diagram svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  figure.diagram svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  figure.diagram svg text{fill:var(--text)}
+  figure.diagram svg text.sub{fill:var(--text-mute); font-size:11.5px}
+  figure.diagram svg text.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace; font-size:12px}
+  /* 범주색: .c1~.c6 은 칸·막대를 칠해요 */
+  svg .c1{fill:var(--c1)} svg .c2{fill:var(--c2)} svg .c3{fill:var(--c3)}
+  svg .c4{fill:var(--c4)} svg .c5{fill:var(--c5)} svg .c6{fill:var(--c6)}
+  svg .cell{stroke:var(--text-mute); stroke-width:1}
+  svg .ok{fill:var(--ok-soft); stroke:var(--ok); stroke-width:1.5}
+  svg .bad{fill:var(--danger-soft); stroke:var(--danger); stroke-width:1.5}
+  svg .ring{fill:none; stroke:var(--brand); stroke-width:2; stroke-dasharray:5 4}
+  svg .dim{opacity:.35}
+  svg .axis{stroke:var(--line); stroke-width:1}
+  svg marker path{fill:var(--text-mute); stroke:none}
+  svg .bar{fill:var(--brand)} svg .bar.alt{fill:var(--warn)}
+  figure.diagram pre.mermaid{margin:0; padding:0; border:0; background:none; text-align:center}
+
+  /* ── 직접 돌려 보기 (explore) ───────────────────────────
+     controls(버튼·슬라이더) · legend · stage(svg) · readout(현재 값·이벤트 로그) */
+  .explore{margin:28px 0; padding:18px; border:1px solid var(--line); border-radius:var(--radius);
+    background:var(--surface)}
+  .explore > .tag{display:block; margin-bottom:10px; font-size:13px; font-weight:700; color:var(--brand)}
+  .explore .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px}
+  .explore button{padding:8px 14px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); color:var(--text); font:inherit; font-size:14.5px; cursor:pointer;
+    touch-action:manipulation}
+  .explore button.primary{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600}
+  .explore button:disabled{opacity:.45; cursor:default}
+  .explore label{display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text-sub)}
+  .explore input[type=range]{width:min(220px, 60vw); accent-color:var(--brand)}
+  .explore output,.explore .val{font-variant-numeric:tabular-nums; font-weight:700; color:var(--text)}
+  .explore .legend{display:flex; flex-wrap:wrap; gap:6px 14px; margin:0 0 10px; font-size:13px; color:var(--text-sub)}
+  .explore .legend i{display:inline-block; width:12px; height:12px; margin-right:5px; border-radius:3px;
+    vertical-align:-1px; border:1px solid var(--text-mute)}
+  .explore .stage{display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:14px}
+  .explore .stage > *{min-width:0}
+  .explore svg{display:block; width:100%; height:auto; color:var(--text); font-family:inherit; font-size:13px}
+  .explore svg text{fill:var(--text)}
+  .explore svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  .explore svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:2}
+  .explore svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  .explore svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  .explore .readout{font-size:14px; color:var(--text-sub)}
+  .explore .events{max-height:220px; overflow:auto; margin:0; padding:10px 12px; list-style:none;
+    background:var(--bg); border:1px solid var(--line); border-radius:10px;
+    font-size:13px; line-height:1.55}
+  .explore .events li{margin:2px 0}
+  .explore .try{margin:14px 0 0; padding:12px 14px; background:var(--bg); border-radius:12px; font-size:15px}
+  .explore .try b{display:block; margin-bottom:4px; color:var(--brand); font-size:13px}
+  .explore .try ol{margin:0; padding-left:20px}
+  @media (max-width:640px){ .explore .stage{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ .explore *{transition:none!important; animation:none!important} }
+
+  /* ── 따라 하기 단계 · 체크리스트 ─────────────────────── */
+  ol.steps{list-style:none; counter-reset:step; padding:0; margin:20px 0}
+  ol.steps > li{counter-increment:step; position:relative; margin:0 0 14px; padding:14px 16px 14px 56px;
+    background:var(--surface); border-radius:12px}
+  ol.steps > li::before{content:counter(step); position:absolute; left:16px; top:14px; width:28px; height:28px;
+    border-radius:50%; background:var(--brand); color:#fff; font-weight:700; font-size:14px;
+    display:flex; align-items:center; justify-content:center}
+  ol.steps .done{display:block; margin-top:6px; font-size:14px; color:var(--text-mute)}
+  ol.steps .done::before{content:"확인 · "; font-weight:700; color:var(--info)}
+  ul.checklist{list-style:none; padding:0}
+  ul.checklist li{position:relative; padding-left:30px; margin:10px 0}
+  ul.checklist li::before{content:""; position:absolute; left:2px; top:6px; width:16px; height:16px;
+    border:2px solid var(--brand); border-radius:4px}
+
+  /* ── 단어집 ─────────────────────────────────────────── */
+  .g-filter{width:100%; margin:0 0 12px; padding:10px 14px; border:1px solid var(--line);
+    border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:15px}
+  dl.glossary{margin:0}
+  dl.glossary .g{padding:12px 4px; border-bottom:1px solid var(--line); scroll-margin-top:24px}
+  dl.glossary .g:target{background:var(--brand-soft); border-radius:8px; padding-inline:12px}
+  dl.glossary dt{font-weight:700}
+  dl.glossary dt .en{margin-left:8px; font-weight:400; font-size:13px; color:var(--text-mute)}
+  dl.glossary dd{margin:4px 0 0; font-size:15px; color:var(--text-sub)}
+
+  /* ── 인용 ──────────────────────────────────────────── */
+  blockquote{margin:24px 0; padding:4px 0 4px 18px; border-left:3px solid var(--line);
+    color:var(--text-sub)}
+  blockquote p{margin:6px 0}
+  blockquote cite{display:block; margin-top:8px; font-size:13.5px; color:var(--text-mute);
+    font-style:normal}
+
+  /* ── 코드 ──────────────────────────────────────────── */
+  code{padding:2px 6px; border-radius:6px; background:var(--surface-2);
+    font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,Consolas,monospace;
+    font-size:.88em}
+  pre{margin:22px 0; padding:18px 20px; border-radius:12px; background:var(--surface);
+    border:1px solid var(--line); overflow-x:auto; line-height:1.6}
+  pre code{padding:0; background:none; font-size:14px}
+  pre code.hljs{padding:0; background:none}
+
+  /* ── 꼬리말 ────────────────────────────────────────── */
+  .tail{margin-top:56px; padding-top:32px; border-top:1px solid var(--line)}
+  .tail h2{font-size:20px; margin:0 0 14px}
+  .tail + .tail{margin-top:40px}
+  .tail ol{padding-left:20px}
+  .tail li{margin:10px 0; font-size:15px; color:var(--text-sub); scroll-margin-top:24px}
+  footer{margin-top:48px; padding-top:24px; border-top:1px solid var(--line);
+    font-size:13.5px; color:var(--text-mute)}
+
+  @media (max-width:640px){
+    body{font-size:16px}
+    header{padding-top:36px}
+    header h1{font-size:27px}
+    section h2{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Forget RAG, Just MeMo for Higher Accuracy?</h1>
+  <p class="lede">지식을 따로 배운 모델에게 묻는 MeMo가 RAG를 대신할 수 있는지 짚어요</p>
+  <div class="meta">
+    <span>Gao Dalie (高達烈)</span><span class="dot">·</span>
+    <span>영상 08:55</span><span class="dot">·</span>
+    <span>읽는 데 약 10분</span>
+  </div>
+  <a class="src-btn" href="https://www.youtube.com/watch?v=nyGhe32q6qM" target="_blank" rel="noopener">
+    원본 영상 보러 가기 →
+  </a>
+</header>
+
+<div class="keypoints">
+  <h2>핵심만 먼저</h2>
+  <ol>
+    <li>MeMo는 지식을 배운 작은 <span class="term" data-term="메모리 모델" data-en="Memory model" data-desc="MeMo에서 지식만 배우고 저장하는 작은 모델이에요. 논문 실험에서는 Qwen2.5-14B-Instruct를 썼어요." data-g="4">메모리 모델</span>을 따로 두고, 본래 LLM(Large Language Model)은 그대로 둔 채 말로 물어 가며 답을 찾아요.</li>
+    <li>메모리 모델은 원문 대신 다섯 단계로 만든 질문-답 쌍으로 배우고, 지식은 <span class="term" data-term="가중치" data-en="Weights" data-desc="모델이 학습으로 얻은 숫자 값들이에요. MeMo에서는 지식이 문서가 아니라 메모리 모델의 가중치 안에 저장돼요." data-g="3">가중치</span> 안에 들어가요.</li>
+    <li>Gemini 3 Flash와 짝지었을 때 세 벤치마크 모두 비교한 검색 방식보다 높았지만, Qwen2.5-32B-Instruct에서는 늘 이기지 못했어요.</li>
+    <li>자주 바뀌고 출처가 중요한 정보는 RAG(Retrieval-Augmented Generation), 안정적이고 여러 문서를 이어야 하는 지식은 MeMo가 맞아요.</li>
+    <li>발표자의 결론은 RAG는 아직 필요하고, MeMo는 지식을 둘 곳의 선택지를 하나 늘렸다는 거예요.</li>
+  </ol>
+</div>
+
+<nav class="toc">
+  <h2>목차</h2>
+  <ol>
+    <li><a href="#s1">RAG와 파인튜닝은 왜 부족할까요</a></li>
+    <li><a href="#s2">MeMo: 기억만 맡는 모델을 따로 둬요</a></li>
+    <li><a href="#s3">질문에 답하는 세 단계와 실험 결과</a></li>
+    <li><a href="#s4">RAG와 MeMo는 어디에 맞을까요</a></li>
+    <li><a href="#s5">한계와 결론: 지식을 어디에 둘지 골라요</a></li>
+    <li><a href="#corrections">자막 표기 바로잡기</a></li>
+    <li><a href="#glossary">이 글에 나온 용어</a></li>
+    <li><a href="#sources">참고한 곳</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="s1">
+  <a class="stamp" href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=33s" target="_blank" rel="noopener">00:33</a>
+  <h2>RAG와 파인튜닝은 왜 부족할까요</h2>
+<p>발표자는 링크드인에 "RAG is officially dead"라는 도발적인 글을 올렸고, 반응이 커서 이 영상을 만들었다고 해요. 제목도 그 글에서 왔어요. 다만 영상의 결론은 그 문장과 달라요. 마지막 섹션에서 다시 짚을게요.</p>
+<p>출발점은 LLM의 한계예요. 학습을 마치면 지식이 고정돼서, 새 정보를 넣으려면 다시 학습해야 해요. 그래서 가장 많이 쓰는 방법이 RAG예요. 외부 데이터베이스에서 관련 문서를 찾아 답에 함께 쓰니, 추가 학습 없이도 새 정보를 다룰 수 있어요. 아래 화면 왼쪽이 고정된 지식과 재학습의 부담, 오른쪽이 RAG의 검색 흐름이에요.</p>
+<figure>
+  <img src="assets/frame-0056.webp" alt="LLM 로고들 아래 fixed knowledge after training, 새 정보를 배우려면 retraining이 필요하다는 그림과, 오른쪽에 LLM이 external database를 search하고 retrieve하는 RAG 흐름">
+  <figcaption>학습 후 지식이 굳는 LLM, 그리고 검색으로 그 틈을 메우는 RAG를 한 화면에 놓았어요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=56s" target="_blank" rel="noopener">영상 00:56에서 보기</a></figcaption>
+</figure>
+<p>그런데 RAG는 늘 맞는 문서를 가져오지는 못해요. 중요한 사실을 놓치기도 하고, 관계없는 문서를 가져오기도 해요. 특히 답에 필요한 지식이 여러 문서에 흩어져 있으면 검색이 훨씬 어려워져요.</p>
+<h3>파인튜닝과 다른 메모리 방식의 한계</h3>
+<p>모델에 직접 가르치는 <span class="term" data-term="파인튜닝" data-en="Fine-tuning" data-desc="이미 학습된 모델에 새 데이터를 더 학습시켜 가중치를 바꾸는 방법이에요. 지식을 모델 안에 넣지만 비용이 크고 다시 해야 할 때가 많아요." data-g="1">파인튜닝</span>은 계산 비용이 커요. 새 걸 배우다 예전 지식을 잃는 <span class="term" data-term="파국적 망각" data-en="Catastrophic forgetting" data-desc="새 내용을 학습하는 동안 예전에 잘하던 지식을 잃어버리는 현상이에요. 파인튜닝을 반복할 때 특히 문제가 돼요." data-g="2">파국적 망각</span>도 생길 수 있어요. 화면 위쪽 격자에서 빨갛게 변한 칸이 잃어버린 예전 지식, 초록 칸이 새 정보예요. 아래 타임라인은 새 정보가 나올 때마다 이 과정을 되풀이해야 한다는 뜻이에요.</p>
+<figure>
+  <img src="assets/frame-0138.webp" alt="Fine-tuning 그림. GPU 서버에서 모델로 학습하고, 격자에서 일부 칸이 빨갛게 loses some, 아래 줄은 new information으로 바뀌는 모습. 아래쪽 타임라인에는 새 문서가 올 때마다 repeat this process">
+  <figcaption>파인튜닝은 한 번으로 끝나지 않아요. 새 문서가 올 때마다 다시 학습해야 해요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=98s" target="_blank" rel="noopener">영상 01:38에서 보기</a></figcaption>
+</figure>
+<p>정보를 작게 압축해 두는 다른 메모리 방식들도 있었어요. 하지만 대부분 특정 LLM의 내부 구조에 의존해요. 모델을 바꾸면 메모리를 다시 설계하거나 다시 학습해야 하죠. 내부 가중치를 볼 수 없는 폐쇄형 모델에는 쓰기도 어려워요.</p>
+<figure>
+  <img src="assets/frame-0206.webp" alt="other memory approaches 그림. 문서를 smaller representations로 compress하고, 그 압축본이 특정 LLM의 내부 구조에 depend on해서 다른 모델로 바꾸면 redesign or retrain이 필요하다는 표시와 limits flexibility 문구">
+  <figcaption>압축한 메모리가 한 모델에 묶이면, 모델을 바꾸는 순간 다시 만들어야 해요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=126s" target="_blank" rel="noopener">영상 02:06에서 보기</a></figcaption>
+</figure>
+</section>
+
+<section id="s2">
+  <a class="stamp" href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=132s" target="_blank" rel="noopener">02:12</a>
+  <h2>MeMo: 기억만 맡는 모델을 따로 둬요</h2>
+<p>MeMo는 2026년 5월에 나온 논문 "MeMo: Memory as a Model"이 제안한 방식이에요. 아래 논문 첫 장의 그림이 전체 구조예요. 왼쪽 주 추론 모델은 자물쇠가 걸린 채 그대로 두고, 오른쪽의 작은 메모리 모델이 지식을 배워요. 주 모델은 질문을 작은 질문들로 쪼개 메모리 모델에게 묻고, 돌아온 답으로 추론해요.</p>
+<figure>
+  <img src="assets/frame-0234.webp" alt="논문 MEMO: Memory as a Model 첫 장. main reasoning model(completely unchanged)이 질문을 smaller questions로 나눠 memory model(dedicated, smaller)에 묻고 answers를 받는 그림. 왼쪽 여백에 20 May 2026 arXiv 표시">
+  <figcaption>주 모델은 손대지 않고, 지식은 작은 전용 모델이 맡아요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=154s" target="_blank" rel="noopener">영상 02:34에서 보기</a></figcaption>
+</figure>
+<h3>두 사람이 함께 일하는 구조</h3>
+<p>발표자는 이걸 두 사람의 협업에 비유해요. 한 사람은 많은 문서를 공부해서 중요한 사실을 기억하고, 다른 사람은 질문하고 생각을 이어 문제를 푸는 데 강해요. 화면에서 가운데 추론 모델이 메모리 모델에게 natural language로 묻고, follow-up questions를 던져 필요한 지식을 모아요. 아래 줄의 learn everything itself에 그어진 줄은 추론 모델이 모든 걸 직접 배울 필요가 없다는 뜻이에요.</p>
+<figure>
+  <img src="assets/frame-0324.webp" alt="user가 complex question을 하면 reasoning model이 memory model과 natural language, follow-up questions로 주고받으며 gather the knowledge it needs 하고 the answer를 내는 그림. 아래에 learn everything itself가 지워져 있고 does not need to">
+  <figcaption>추론 모델과 메모리 모델은 자연어로만 대화해요. 그래서 추론 모델을 바꿔도 같은 메모리 모델을 계속 쓸 수 있어요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=204s" target="_blank" rel="noopener">영상 03:24에서 보기</a></figcaption>
+</figure>
+<h3>메모리 모델은 어떻게 만들까요</h3>
+<p>MeMo는 두 모델로 이뤄져요. 메모리 모델은 지식을 배우고 저장하고, <span class="term" data-term="실행 모델" data-en="Executive model" data-desc="사용자 질문을 받아 메모리 모델에게 묻고 추론해서 답을 내는 모델이에요. 손대지 않으니 폐쇄형 모델도 쓸 수 있어요." data-g="5">실행 모델</span>(executive model)은 그 지식으로 추론해 사용자 질문에 답해요. 핵심은 메모리 모델을 만드는 과정이에요. 화면 아래 줄을 보면, 별도의 생성 모델(Generator model)이 문서 모음을 읽고 다섯 단계를 거쳐 질문-답 쌍으로 바꿔요.</p>
+<figure>
+  <img src="assets/frame-0402.webp" alt="위쪽에 Memory model이 knowledge를 Executive model에 주고 사용자 질문에 answer하는 구조. 아래쪽에 a collection of documents를 Generator model이 읽고 extracting facts, combining duplicate information, verifying content, identifying key objects and people, connecting relationships across multiple documents 다섯 단계를 거쳐 Q A 쌍으로 바꾸는 흐름">
+  <figcaption>문서가 그대로 들어가지 않아요. 다섯 단계를 거친 질문-답 쌍이 메모리 모델의 교재가 돼요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=242s" target="_blank" rel="noopener">영상 04:02에서 보기</a></figcaption>
+</figure>
+<ol class="steps">
+  <li><b>사실 뽑기</b> — 문서에서 사실을 꺼내요.</li>
+  <li><b>겹치는 정보 합치기</b> — 같은 내용이 여러 번 나오면 하나로 모아요.</li>
+  <li><b>내용 검증하기</b> — 뽑은 내용이 맞는지 확인해요.</li>
+  <li><b>핵심 대상과 인물 찾기</b> — 중요한 사물과 사람을 드러내요.</li>
+  <li><b>문서 사이의 관계 잇기</b> — 여러 문서에 걸친 연결을 만들어요.</li>
+</ol>
+<p>논문은 이렇게 바꾼 지식을 <span class="term" data-term="리플렉션" data-en="Reflections" data-desc="생성 모델이 문서를 다섯 단계로 가공해 만든 질문-답 쌍이에요. 메모리 모델은 원문이 아니라 이것으로만 배워요." data-g="6">리플렉션</span>이라고 불러요. 메모리 모델은 이 질문-답 쌍으로만 배워요. 그래서 답할 때 원문 문서에 접근할 필요가 없어요. 화면 오른쪽에 원문 문서로 가는 화살표가 X로 막혀 있는 게 그 뜻이에요. 지식은 모델의 가중치 안에 들어 있어요.</p>
+<figure>
+  <img src="assets/frame-0420.webp" alt="Reflections라고 적힌 Q A 쌍들이 learns only from 화살표로 Memory model에 들어가고, the original documents로 가는 화살표에는 X와 does not need to. Memory model 아래에 inside the model weights">
+  <figcaption>메모리 모델은 원문을 다시 찾아보지 않아요. 지식이 가중치에 녹아 있어서예요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=260s" target="_blank" rel="noopener">영상 04:20에서 보기</a></figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>논문 본문은 다섯 단계를 fact extraction, consolidation, verification and rewriting, entity surfacing, cross-document synthesis로 적어요. 영상의 다섯 단계와 순서와 내용이 같아요. 연구진은 코드도 MIT(Massachusetts Institute of Technology) 라이선스로 공개했어요. 저장소는 데이터 준비, 데이터 합성, SFT(Supervised Fine-Tuning) 학습, 선택적인 모델 병합, 평가 순서로 나뉘어 있어요.</p>
+  <p class="cite">출처: <a href="https://arxiv.org/abs/2605.15156" target="_blank" rel="noopener">arXiv 2605.15156 — MeMo: Memory as a Model</a> · <a href="https://github.com/arunv3rma/MeMo" target="_blank" rel="noopener">GitHub arunv3rma/MeMo</a></p>
+</aside>
+</section>
+
+<section id="s3">
+  <a class="stamp" href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=260s" target="_blank" rel="noopener">04:20</a>
+  <h2>질문에 답하는 세 단계와 실험 결과</h2>
+<p>답을 찾는 과정은 세 단계예요. 화면 위쪽 1·2·3 원이 그 순서예요.</p>
+<ol class="steps">
+  <li><b>단서 모으기</b> — 실행 모델이 사용자 질문을 작은 질문으로 쪼개 메모리 모델에게 물어요.</li>
+  <li><b>후보 좁히기</b> — 모은 단서로 가능한 후보를 하나로 좁혀요.</li>
+  <li><b>뒷받침하고 답하기</b> — 그 후보에 대해 추가 질문을 던져 근거를 모으고 최종 답을 만들어요.</li>
+</ol>
+<figure>
+  <img src="assets/frame-0447.webp" alt="possible candidates 여러 원이 narrows down 화살표로 to one 하나가 되고, additional questions로 supporting facts를 모아 the final answer를 generate하는 흐름. 아래에 from the executive model perspective, executive model과 simply another model이 its questions와 answers를 주고받고, internal weights에는 does not need access">
+  <figcaption>실행 모델에게 메모리 모델은 묻고 답하는 상대일 뿐이에요. 내부 가중치를 볼 필요가 없어요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=287s" target="_blank" rel="noopener">영상 04:47에서 보기</a></figcaption>
+</figure>
+<p>화면 아래쪽이 중요한 포인트예요. 실행 모델은 메모리 모델의 내부 가중치에 접근하지 않아요. 그래서 가중치를 공개하지 않는 폐쇄형 모델도 실행 모델로 쓸 수 있어요.</p>
+<h3>실험 결과</h3>
+<p>영상은 논문의 Table 2를 띄워요. 노란 칸이 Gemini 3 Flash를 실행 모델로 쓴 열이고, 초록 칸이 MeMo의 점수예요. 파란 칸 BM25(Best Matching 25), NV-Embed-V2, HippoRAG2가 비교 대상인 검색 방식이에요. 맨 위 Perfect Retrieval은 정답 문서를 다 준 경우라서 상한선으로만 봐요.</p>
+<figure>
+  <img src="assets/frame-0505.webp" alt="논문 Table 2. BrowseComp-Plus, NarrativeQA, MuSiQue에서 실행 모델 Qwen2.5-32B-I와 Gemini-3-F별 정확도. Perfect Retrieval, BM25, NV-Embed-V2, HippoRAG2, Cartridges, MeMo 행. MeMo의 Gemini-3-F 열 66.67, 53.58, 60.20이 초록색, Qwen 열의 HippoRAG2 56.11과 MeMo 54.22가 빨간색으로 표시">
+  <figcaption>Gemini 3 Flash 열에서는 MeMo가 세 벤치마크 모두 앞서요. Qwen 열의 BrowseComp-Plus에서는 HippoRAG2가 앞서요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=305s" target="_blank" rel="noopener">영상 05:05에서 보기</a></figcaption>
+</figure>
+<p>아래 막대는 표에서 MeMo와, 같은 칸에서 가장 좋았던 검색 방식만 뽑아 나란히 놓은 거예요. Gemini 3 Flash에서는 66.67%, 53.58%, 60.20%로 모두 앞섰어요. Qwen2.5-32B-Instruct에서는 BrowseComp-Plus에서 HippoRAG2(56.11%)가 MeMo(54.22%)를 이겼어요. 발표자는 이걸 성능이 실행 모델에도 달려 있다는 신호로 봐요.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 270" role="img" aria-label="실행 모델별, 벤치마크별로 MeMo와 가장 좋은 검색 방식의 정확도를 비교한 막대 그래프">
+    <g id="fig-results"></g>
+  </svg>
+  <figcaption>숫자는 모두 영상에 나온 논문 Table 2에서 가져왔어요. NarrativeQA에서 차이가 가장 크고, BrowseComp-Plus에서는 거의 같거나 뒤져요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=305s" target="_blank" rel="noopener">영상 05:05에서 보기</a></figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>표를 자세히 보면 차이가 고르지 않아요. Gemini 3 Flash의 BrowseComp-Plus에서 MeMo는 HippoRAG2보다 0.34%p 높을 뿐이에요. 반면 NarrativeQA에서는 가장 좋은 검색 방식(26.62%)보다 약 27%p 높아요. 연구진도 README에서 NarrativeQA의 최대 +27%p를 대표 성과로 꼽아요. 메모리 모델은 두 경우 모두 Qwen2.5-14B-Instruct예요.</p>
+  <p class="cite">출처: <a href="https://github.com/arunv3rma/MeMo" target="_blank" rel="noopener">GitHub arunv3rma/MeMo README</a> · <a href="https://arxiv.org/abs/2605.15156" target="_blank" rel="noopener">arXiv 2605.15156</a></p>
+</aside>
+</section>
+
+<section id="s4">
+  <a class="stamp" href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=315s" target="_blank" rel="noopener">05:15</a>
+  <h2>RAG와 MeMo는 어디에 맞을까요</h2>
+<p>둘은 맡는 역할이 달라요. RAG는 정보가 자주 바뀌고 출처를 정확히 확인해야 하는 곳에 맞아요. 화면 예시가 기업 챗봇이에요. 갱신된 제품, 회사 정책, 고객 정보를 물으면 바뀐 문서를 바로 찾아 근거와 함께 답해야 하죠.</p>
+<figure>
+  <img src="assets/frame-0538.webp" alt="RAG particularly suitable 화면. information changes frequently에서 데이터베이스로, source로 accurate source verification. 아래에 enterprise chatbot이 updated products, company policies, customer information에 대해 answer questions about">
+  <figcaption>바뀐 정보를 바로 반영하고 출처를 보여 줘야 한다면 RAG예요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=338s" target="_blank" rel="noopener">영상 05:38에서 보기</a></figcaption>
+</figure>
+<p>MeMo는 지식이 비교적 안정적이고, 여러 문서의 정보를 이어야 하는 곳에 맞아요. 화면 아래 예시처럼 긴 책 이해, 연구 문서 분석, 여러 지식 조각이 필요한 복잡한 질문이 그래요.</p>
+<figure>
+  <img src="assets/frame-0556.webp" alt="MeMo more suitable 화면. knowledge remains relatively stable에서 뇌 그림으로, the LLM needs to connect information across multiple documents. 아래 such as로 understanding long books, analyzing research documents, complex questions">
+  <figcaption>잘 안 바뀌고 서로 얽힌 지식이라면 MeMo가 힘을 써요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=356s" target="_blank" rel="noopener">영상 05:56에서 보기</a></figcaption>
+</figure>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>기준</th><th>RAG</th><th>MeMo</th></tr></thead>
+    <tbody>
+      <tr><td>지식의 변화</td><td>자주 바뀌어요</td><td>비교적 안정적이에요</td></tr>
+      <tr><td>강한 일</td><td>단순 조회, 출처 확인</td><td>여러 문서 잇기, 복잡한 질문</td></tr>
+      <tr><td>영상 속 예시</td><td>기업 챗봇의 제품·정책·고객 정보</td><td>긴 책, 연구 문서 분석</td></tr>
+    </tbody>
+  </table>
+</div>
+<h3>둘을 섞는 하이브리드 구조</h3>
+<p>발표자는 RAG와 MeMo를 경쟁자로 보지 말자고 해요. <span class="term" data-term="하이브리드 구조" data-en="Hybrid architecture" data-desc="한 시스템 안에서 RAG와 MeMo를 함께 두고, 질문 성격에 따라 골라 쓰는 설계예요." data-g="8">하이브리드 구조</span>에서는 실행 모델이 양쪽을 다 써요. 단순 조회, 자주 바뀌는 정보, 출처 확인은 왼쪽 RAG로 보내고, 여러 문서를 잇는 복잡한 질문은 오른쪽 MeMo로 보내요.</p>
+<figure>
+  <img src="assets/frame-0630.webp" alt="hybrid architecture. 가운데 executive model이 왼쪽 RAG를 use해 simple lookups, frequently changing information, source verification을 하고, 오른쪽 MeMo를 use해 connect knowledge across multiple documents, answer complex questions를 함. 아래에 developers가 the strengths of both approaches를 benefit from">
+  <figcaption>실행 모델 하나가 질문 성격에 따라 RAG와 MeMo를 골라 써요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=390s" target="_blank" rel="noopener">영상 06:30에서 보기</a></figcaption>
+</figure>
+</section>
+
+<section id="s5">
+  <a class="stamp" href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=390s" target="_blank" rel="noopener">06:30</a>
+  <h2>한계와 결론: 지식을 어디에 둘지 골라요</h2>
+<p>MeMo가 실제 서비스에 들어가려면 넘을 산이 있어요. 화면 위쪽부터 보면, 회사가 문서를 고치면 메모리 모델이 새 정보를 배울 방법이 필요해요. <span class="term" data-term="모델 병합" data-en="Model merging" data-desc="따로 학습한 모델들의 가중치를 합쳐 하나로 만드는 방법이에요. 전체를 다시 학습하는 것보다 싸지만 정확도가 떨어질 수 있어요." data-g="7">모델 병합</span>은 학습 비용을 줄여 주지만 정확도도 떨어뜨려요. 가운데 줄의 사용자 권한 관리, 민감 정보 삭제, 출처 확인은 여전히 어려운 일이에요.</p>
+<figure>
+  <img src="assets/frame-0658.webp" alt="MeMo faces several challenges 화면. company updates로 memory model이 learn the new information 해야 하고, model merging은 training costs를 낮추지만 accuracy도 낮춤. remain difficult 아래 managing user permissions, removing sensitive information, verifying sources. 맨 아래 training 약 350 GPU-hours, preparing training data and training the memory model">
+  <figcaption>영상이 꼽은 숙제는 갱신, 권한, 삭제, 출처, 그리고 비용이에요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=418s" target="_blank" rel="noopener">영상 06:58에서 보기</a></figcaption>
+</figure>
+<p>비용 이야기도 나와요. 영상은 연구진이 긴 문서 10개만으로 학습 데이터를 만들고 메모리 모델을 학습하는 데 약 350 GPU(Graphics Processing Unit) 시간을 썼다고 말해요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>논문과 저자 블로그에서 350이라는 숫자는 찾지 못했어요. 저자 블로그는 NarrativeQA 실험의 일회성 비용을 'H100 8장 묶음 기준 약 72시간'이라고 적어요. NarrativeQA는 HippoRAG2를 따라 문서 10개로 평가했다고 논문 각주에 있어요. 단위가 GPU 한 장이 아니라 8장 묶음이라서, 영상의 350과 직접 비교하기 어려워요.</p>
+  <p>모델 병합의 정확도 손실도 숫자로 나와 있어요. NarrativeQA에서 병합한 메모리 모델은 전체 재학습보다 Qwen2.5-32B-Instruct 기준 11.0%, Gemini 3 Flash 기준 19.1% 뒤져요. 대신 나눠 들어온 데이터가 10묶음일 때 계산량을 5.5배 아껴요(240 대 1,320시간, 8장 묶음 기준).</p>
+  <p class="cite">출처: <a href="https://arunv3rma.github.io/blogs/memo/" target="_blank" rel="noopener">저자 블로그 — MeMo: Memory as a Model</a> · <a href="https://arxiv.org/abs/2605.15156" target="_blank" rel="noopener">arXiv 2605.15156</a></p>
+</aside>
+<p>더 큰 숙제는 확장성이에요. 끊임없이 들어오는 데이터, 수백만 개의 문서, 접근 권한이 서로 다른 수천 명의 사용자를 어떻게 다룰지 아직 답이 없어요. 전통적인 데이터베이스는 특정 행을 지우면 끝이지만, 모델 가중치에서 특정 지식만 지우기는 쉽지 않아요. 발표자는 논문도 이 문제를 다 다루지 않는다고 짚어요.</p>
+<figure>
+  <img src="assets/frame-0724.webp" alt="scalability 화면. continuous data ingestion과 millions of documents가 뇌 그림으로 들어가며 물음표, thousands of users with different access permissions의 자물쇠들. 아래 traditional databases는 체크, removing knowledge from model weights는 X와 not straightforward. 맨 아래 문서에 물음표와 more research is needed">
+  <figcaption>데이터베이스에서는 쉬운 삭제가, 가중치 안에서는 어려운 문제가 돼요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=444s" target="_blank" rel="noopener">영상 07:24에서 보기</a></figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>논문의 한계 부분은 확장성을 직접 인정해요. 크거나 정보가 빽빽한 문서 모음은 크기가 고정된 메모리 모델이 제대로 압축할 수 있는 양을 넘어선다고 적어요. 권한과 삭제는 한계 부분에서 다루지 않고, 영향 설명에서 메모리 기반 시스템의 출처 표시와 접근 제어를 앞으로의 연구 과제로 남겨 둬요.</p>
+  <p class="cite">출처: <a href="https://arxiv.org/abs/2605.15156" target="_blank" rel="noopener">arXiv 2605.15156 — 부록 A·B</a></p>
+</aside>
+<h3>발표자의 결론: RAG는 아직 필요해요</h3>
+<p>발표자의 답은 "RAG는 아직 필요하다"예요. 화면 왼쪽처럼 MeMo는 문서 사이의 관계가 답을 정하거나, 지식 모음에 잡음이 많을 때 강해요. 오른쪽 RAG는 근거를 확인해야 하거나, 정보가 자주 바뀌거나, 지식이 계속 늘어날 때 맞아요.</p>
+<figure>
+  <img src="assets/frame-0750.webp" alt="RAG is still necessary 체크 표시. 왼쪽 MeMo is strong 아래 relationships between documents determine the answer, knowledge collection contains a lot of noise. 오른쪽 RAG is more suitable 아래 evidence needs to be verified, information is updated frequently">
+  <figcaption>어느 쪽이 이기는지가 아니라, 어떤 상황에 어느 쪽인지를 나눠요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=470s" target="_blank" rel="noopener">영상 07:50에서 보기</a></figcaption>
+</figure>
+<blockquote>
+  <p>From what I've seen, the answer is RAG is still necessary.</p>
+  <p>제가 본 바로는, 답은 RAG가 여전히 필요하다는 거예요.</p>
+  <cite>— 영상 07:12</cite>
+</blockquote>
+<p>그래서 MeMo의 가치는 RAG를 없애는 데 있지 않아요. 기억을 둘 곳의 선택지를 넓힌 데 있어요. 화면 아래 세 가지가 그 선택지예요. 지식을 텍스트로 바깥에 두거나, 모델 안에 넣거나, 그 사이에서 지식을 배운 전용 모델에게 물어볼 수 있어요. 발표자는 이제 용도에 따라 지식을 둘 곳을 고르는 시대라고 봐요.</p>
+<figure>
+  <img src="assets/frame-0816.webp" alt="the value of MeMo 화면. RAG를 eliminating하는 게 not, expanding the options가 but. where to store memory 아래 externally as text, asking a dedicated model that has learned the knowledge, embed it inside a model 세 가지와 third option between the two">
+  <figcaption>바깥 텍스트, 전용 메모리 모델, 모델 내부. 세 칸 중 어디에 둘지 고르는 문제가 돼요. <a href="https://www.youtube.com/watch?v=nyGhe32q6qM&amp;t=496s" target="_blank" rel="noopener">영상 08:16에서 보기</a></figcaption>
+</figure>
+<p>마지막으로 링크드인 글에서 나온 관점을 덧붙여요. 문서를 넣기만 하면 되는 RAG와 달리, 이 방식은 넣을 지식을 고르고 학습시키는 수고가 들어요. 그러니 어떤 지식이 시간을 들여 기억시킬 만한지 판단하는 능력이 필요해요. 발표자는 이 논문이 이 방식이 이기는 상황을 미리 생각해 보게 한다는 점에서 중요하다고 말해요.</p>
+</section>
+
+<section id="corrections">
+  <h2>자막 표기 바로잡기</h2>
+<aside class="note">
+  <span class="tag">자막 관련 참고</span>
+  <p>자동생성 자막이라 이름이 잘못 받아적힌 곳이 있어요. 화면의 논문 표를 보고 이렇게 바로잡았어요.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>자막 표기</th><th>실제</th><th>메모</th></tr></thead>
+    <tbody>
+      <tr><td>Memo</td><td>MeMo</td><td>논문 제목 MeMo: Memory as a Model</td></tr>
+      <tr><td>Browse Com Plus</td><td>BrowseComp-Plus</td><td>벤치마크 이름</td></tr>
+      <tr><td>Music</td><td>MuSiQue</td><td>여러 문서를 이어야 하는 질문 벤치마크</td></tr>
+      <tr><td>Quen 2.5 to 32B instruct</td><td>Qwen2.5-32B-Instruct</td><td>실행 모델로 쓴 오픈 모델</td></tr>
+    </tbody>
+  </table></div>
+</aside>
+</section>
+</main>
+
+<div class="tail" id="glossary">
+  <h2>이 글에 나온 용어</h2>
+  <input class="g-filter" type="search" placeholder="용어 찾기" aria-label="용어 찾기">
+  <dl class="glossary">
+    <div class="g" id="g-3"><dt>가중치<span class="en">Weights</span></dt><dd>모델이 학습으로 얻은 숫자 값들이에요. MeMo에서는 지식이 문서가 아니라 메모리 모델의 가중치 안에 저장돼요.</dd></div>
+    <div class="g" id="g-6"><dt>리플렉션<span class="en">Reflections</span></dt><dd>생성 모델이 문서를 다섯 단계로 가공해 만든 질문-답 쌍이에요. 메모리 모델은 원문이 아니라 이것으로만 배워요.</dd></div>
+    <div class="g" id="g-4"><dt>메모리 모델<span class="en">Memory model</span></dt><dd>MeMo에서 지식만 배우고 저장하는 작은 모델이에요. 논문 실험에서는 Qwen2.5-14B-Instruct를 썼어요.</dd></div>
+    <div class="g" id="g-7"><dt>모델 병합<span class="en">Model merging</span></dt><dd>따로 학습한 모델들의 가중치를 합쳐 하나로 만드는 방법이에요. 전체를 다시 학습하는 것보다 싸지만 정확도가 떨어질 수 있어요.</dd></div>
+    <div class="g" id="g-5"><dt>실행 모델<span class="en">Executive model</span></dt><dd>사용자 질문을 받아 메모리 모델에게 묻고 추론해서 답을 내는 모델이에요. 손대지 않으니 폐쇄형 모델도 쓸 수 있어요.</dd></div>
+    <div class="g" id="g-2"><dt>파국적 망각<span class="en">Catastrophic forgetting</span></dt><dd>새 내용을 학습하는 동안 예전에 잘하던 지식을 잃어버리는 현상이에요. 파인튜닝을 반복할 때 특히 문제가 돼요.</dd></div>
+    <div class="g" id="g-1"><dt>파인튜닝<span class="en">Fine-tuning</span></dt><dd>이미 학습된 모델에 새 데이터를 더 학습시켜 가중치를 바꾸는 방법이에요. 지식을 모델 안에 넣지만 비용이 크고 다시 해야 할 때가 많아요.</dd></div>
+    <div class="g" id="g-8"><dt>하이브리드 구조<span class="en">Hybrid architecture</span></dt><dd>한 시스템 안에서 RAG와 MeMo를 함께 두고, 질문 성격에 따라 골라 쓰는 설계예요.</dd></div>
+    <div class="g"><dt>BM25</dt><dd>Best Matching 25</dd></div>
+    <div class="g"><dt>GPU</dt><dd>Graphics Processing Unit</dd></div>
+    <div class="g"><dt>LLM</dt><dd>Large Language Model</dd></div>
+    <div class="g"><dt>MIT</dt><dd>Massachusetts Institute of Technology</dd></div>
+    <div class="g"><dt>RAG</dt><dd>Retrieval-Augmented Generation</dd></div>
+    <div class="g"><dt>SFT</dt><dd>Supervised Fine-Tuning</dd></div>
+  </dl>
+</div>
+
+<div class="tail" id="sources">
+  <h2>참고한 곳</h2>
+  <ol>
+    <li id="src-1"><a href="https://www.youtube.com/watch?v=nyGhe32q6qM" target="_blank" rel="noopener">원본 영상 — Gao Dalie (高達烈)</a></li>
+    <li id="src-2"><a href="https://arxiv.org/abs/2605.15156" target="_blank" rel="noopener">arXiv 2605.15156 — MeMo: Memory as a Model (Quek 외, 2026)</a></li>
+    <li id="src-3"><a href="https://github.com/arunv3rma/MeMo" target="_blank" rel="noopener">GitHub — arunv3rma/MeMo (공식 코드와 README)</a></li>
+    <li id="src-4"><a href="https://arunv3rma.github.io/blogs/memo/" target="_blank" rel="noopener">저자 블로그 — MeMo: Memory as a Model</a></li>
+  </ol>
+</div>
+
+<footer>2026년 12월 1일에 이 영상과 MeMo 논문을 보고 정리했어요. 원본은 Gao Dalie (高達烈) 채널에 있어요.</footer>
+
+</div>
+
+<div id="tip" role="dialog" aria-live="polite"></div>
+<button type="button" id="jump-back" hidden>↩ 읽던 곳으로</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script type="module">
+  // Mermaid 다이어그램: 라이트/다크 테마를 시스템 설정에 맞춘다. 오프라인이면 소스가 그대로 보인다.
+  if (document.querySelector('pre.mermaid')) {
+    try {
+      const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+      await mermaid.run({ querySelector: 'pre.mermaid' });
+    } catch (e) { console.warn('mermaid unavailable', e); }
+  }
+</script>
+<script>
+(function () {
+  // ── 코드 하이라이트 ─────────────────────────────────
+  if (window.hljs) document.querySelectorAll('pre code[class^="language-"]').forEach(function (b) { hljs.highlightElement(b); });
+
+  // ── 용어 팝업 ───────────────────────────────────────
+  // 탭·클릭하면 카드가 고정되고, 바깥을 누르거나 Esc 로 닫혀요.
+  // 마우스는 올리기만 해도 미리 보여요(터치에서 생기는 가짜 hover 는 무시해요).
+  var tip = document.getElementById('tip');
+  var open = null, pinned = false, hideTimer = null;
+
+  function place(el) {
+    var r = el.getBoundingClientRect();
+    tip.style.left = '0px'; tip.style.top = '0px';
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), vw - tw - 12);
+    var top = r.bottom + 8;
+    if (top + th > vh - 12) top = Math.max(12, r.top - th - 8);
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function show(el) {
+    clearTimeout(hideTimer);
+    var desc = el.getAttribute('data-desc');
+    if (!desc) return;
+    if (open && open !== el) open.classList.remove('open');
+    tip.innerHTML = '';
+    var tt = document.createElement('span'); tt.className = 'tt';
+    tt.textContent = el.getAttribute('data-term') || el.textContent; tip.appendChild(tt);
+    var en = el.getAttribute('data-en');
+    if (en) { var te = document.createElement('span'); te.className = 'te'; te.textContent = en; tip.appendChild(te); }
+    tip.appendChild(document.createTextNode(desc));
+    var g = el.getAttribute('data-g');
+    if (g) {
+      tip.appendChild(document.createElement('br'));
+      var a = document.createElement('a'); a.className = 'go'; a.href = '#g-' + g; a.textContent = '용어 모음에서 보기 ↓';
+      tip.appendChild(a);
+    }
+    tip.classList.add('on'); el.classList.add('open'); open = el; place(el);
+  }
+  function hide(force) {
+    if (pinned && !force) return;
+    pinned = false;
+    if (open) open.classList.remove('open');
+    open = null; tip.classList.remove('on');
+  }
+
+  document.querySelectorAll('.term').forEach(function (el) {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && !pinned) show(el); });
+    el.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'mouse' && !pinned) hideTimer = setTimeout(function () { hide(); }, 150);
+    });
+    el.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (pinned && open === el) return hide(true);
+      show(el); pinned = true;
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
+  });
+  tip.addEventListener('pointerenter', function () { clearTimeout(hideTimer); });
+  tip.addEventListener('pointerleave', function () { if (!pinned) hideTimer = setTimeout(function () { hide(); }, 150); });
+  tip.addEventListener('click', function (e) { e.stopPropagation(); if (e.target.tagName === 'A') hide(true); });
+  document.addEventListener('click', function () { hide(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(true); });
+  window.addEventListener('scroll', function () { if (open) place(open); }, { passive: true });
+  window.addEventListener('resize', function () { if (open) place(open); });
+
+  // ── 용어 찾기 ───────────────────────────────────────
+  var gf = document.querySelector('.g-filter');
+  if (gf) gf.addEventListener('input', function () {
+    var q = gf.value.trim().toLowerCase();
+    document.querySelectorAll('dl.glossary .g').forEach(function (it) {
+      it.hidden = !!q && it.textContent.toLowerCase().indexOf(q) < 0;
+    });
+  });
+
+  // ── 긴 표의 머리글 띄우기 ─────────────────────────────
+  // 표가 화면 높이보다 길면, 머리글이 화면 위로 지나간 뒤에도 복제본이 위에 붙어 있어요.
+  // 가로로 스크롤되는 표는 복제본도 같이 움직여요.
+  document.querySelectorAll('.table-scroll').forEach(function (box) {
+    var table = box.querySelector('table'), head = table && table.tHead;
+    if (!head) return;
+    var bar = document.createElement('div'); bar.className = 'thead-float'; bar.hidden = true;
+    bar.setAttribute('aria-hidden', 'true');
+    var copy = document.createElement('table'); copy.appendChild(head.cloneNode(true));
+    bar.appendChild(copy); document.body.appendChild(bar);
+    function size() {
+      var r = box.getBoundingClientRect(), cs = getComputedStyle(table);
+      bar.style.left = r.left + 'px'; bar.style.width = box.clientWidth + 'px';
+      copy.style.width = table.offsetWidth + 'px'; copy.style.fontSize = cs.fontSize;
+      var src = head.rows[0].cells, dst = copy.tHead.rows[0].cells;
+      for (var i = 0; i < src.length && i < dst.length; i++) {
+        dst[i].style.width = src[i].getBoundingClientRect().width + 'px';
+        dst[i].style.padding = getComputedStyle(src[i]).padding;
+      }
+    }
+    function update() {
+      var r = table.getBoundingClientRect(), h = head.offsetHeight;
+      var on = table.offsetHeight > window.innerHeight && r.top < 0 && r.bottom > h * 2;
+      if (on && bar.hidden) size();
+      bar.hidden = !on;
+      if (on) copy.style.transform = 'translateX(' + (-box.scrollLeft) + 'px)';
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', function () { if (!bar.hidden) size(); update(); });
+    box.addEventListener('scroll', update, { passive: true });
+    update();
+  });
+
+  // ── 목차: 지금 읽는 절을 파란색으로 ───────────────────
+  // 화면 위쪽 40% 선을 지난 마지막 절이 '지금 읽는 절'이에요.
+  var toc = document.querySelector('nav.toc');
+  var spy = [].slice.call(document.querySelectorAll('nav.toc a[href^="#"]')).map(function (a) {
+    return { a: a, el: document.getElementById(a.getAttribute('href').slice(1)) };
+  }).filter(function (x) { return x.el; });
+  var current = null, ticking = false;
+  function markToc() {
+    ticking = false;
+    var line = window.innerHeight * 0.4, cur = null;
+    for (var i = 0; i < spy.length; i++) {
+      if (spy[i].el.getBoundingClientRect().top <= line) cur = spy[i]; else break;
+    }
+    var de = document.documentElement;
+    if (spy.length && window.scrollY + window.innerHeight >= de.scrollHeight - 4) cur = spy[spy.length - 1];
+    if (cur === current) return;
+    if (current) { current.a.classList.remove('active'); current.a.removeAttribute('aria-current'); }
+    current = cur;
+    if (!cur) return;
+    cur.a.classList.add('active'); cur.a.setAttribute('aria-current', 'location');
+    // 떠 있는 목차가 길면 지금 항목이 보이도록 목차 안에서만 굴려요.
+    if (toc && getComputedStyle(toc).position === 'fixed') {
+      var t = cur.a.offsetTop, h = toc.clientHeight;
+      if (t < toc.scrollTop + 40 || t > toc.scrollTop + h - 40) toc.scrollTop = t - h / 2;
+    }
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(markToc); }
+  }, { passive: true });
+  window.addEventListener('resize', markToc);
+  markToc();
+
+  // ── 페이지 안 이동: 주소에 #이 남고, 뒤로 가기로 읽던 자리에 돌아와요 ──
+  // 건너뛰기 전 위치를 지금 기록에 적어 두고(replaceState), 새 기록을 쌓아요(pushState).
+  // 앱 화면처럼 뒤로 가기가 안 먹는 곳을 위해 '읽던 곳으로' 버튼도 띄워요.
+  var back = document.getElementById('jump-back');
+  var returnY = null, pushed = false;
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  function flash(el) {
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 2400);
+  }
+  function go(id, smooth) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    el.scrollIntoView({ block: el.tagName === 'SECTION' || el.classList.contains('tail') ? 'start' : 'center',
+      behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+    return el;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    if (!id || !document.getElementById(id)) return;
+    e.preventDefault();
+    var fromToc = !!a.closest('nav.toc');
+    var y = window.scrollY;
+    try {
+      history.replaceState({ y: y }, '');
+      history.pushState({ to: id }, '', '#' + id);
+      pushed = true;
+    } catch (err) { pushed = false; }
+    var el = go(id, fromToc);
+    if (!fromToc) {
+      returnY = y;
+      if (el && el.tagName !== 'SECTION' && !el.classList.contains('tail')) flash(el);
+      back.hidden = false;
+    }
+  }, true);
+  back.addEventListener('click', function () {
+    if (pushed) history.back();
+    else if (returnY !== null) { window.scrollTo(0, returnY); back.hidden = true; returnY = null; }
+  });
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || {};
+    if (typeof st.y === 'number') {
+      window.scrollTo(0, st.y);
+      back.hidden = true; returnY = null;
+    } else if (st.to) {
+      var el = go(st.to, false); if (el) flash(el);
+    } else if (location.hash.length > 1) {
+      go(decodeURIComponent(location.hash.slice(1)), false);
+    } else if (returnY !== null) {
+      window.scrollTo(0, returnY); back.hidden = true; returnY = null;
+    }
+  });
+})();
+</script>
+<script>
+// widgets/figures.js
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, text) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+(() => {
+  const g = document.getElementById('fig-results');
+  if (!g) return;
+  // [벤치마크, MeMo, 가장 좋은 검색 방식, 그 방식 이름]
+  const panels = [
+    ['실행 모델 Qwen2.5-32B-Instruct', [['BrowseComp-Plus', 54.22, 56.11, 'HippoRAG2'], ['NarrativeQA', 26.85, 21.39, 'HippoRAG2'], ['MuSiQue', 48.30, 42.17, 'HippoRAG2']]],
+    ['실행 모델 Gemini 3 Flash', [['BrowseComp-Plus', 66.67, 66.33, 'HippoRAG2'], ['NarrativeQA', 53.58, 26.62, 'NV-Embed-V2'], ['MuSiQue', 60.20, 57.00, 'HippoRAG2']]],
+  ];
+  const base = 215, h = 150, max = 80, bw = 34;
+  const y = v => base - (v / max) * h;
+  panels.forEach(([title, rows], p) => {
+    const x0 = 20 + p * 315;
+    g.append(el('text', { x: x0 + 145, y: 22, 'text-anchor': 'middle' }, title));
+    g.append(el('line', { class: 'axis', x1: x0, y1: base, x2: x0 + 290, y2: base }));
+    rows.forEach(([name, memo, rag, ragName], i) => {
+      const cx = x0 + 50 + i * 95;
+      g.append(el('rect', { class: 'bar alt', x: cx - bw, y: y(rag), width: bw - 2, height: base - y(rag) }));
+      g.append(el('text', { x: cx - bw / 2 - 1, y: y(rag) - 5, 'text-anchor': 'middle', class: 'sub', 'font-size': 11 }, rag.toFixed(1)));
+      g.append(el('rect', { class: 'bar', x: cx, y: y(memo), width: bw - 2, height: base - y(memo) }));
+      g.append(el('text', { x: cx + bw / 2 - 1, y: y(memo) - 5, 'text-anchor': 'middle', 'font-size': 11 }, memo.toFixed(1)));
+      g.append(el('text', { x: cx, y: base + 16, 'text-anchor': 'middle', class: 'sub', 'font-size': 11 }, name));
+    });
+  });
+  g.append(el('rect', { class: 'bar alt', x: 170, y: 252, width: 12, height: 12 }));
+  g.append(el('text', { x: 188, y: 262, class: 'sub', 'font-size': 12 }, '가장 좋은 검색 방식'));
+  g.append(el('rect', { class: 'bar', x: 340, y: 252, width: 12, height: 12 }));
+  g.append(el('text', { x: 358, y: 262, class: 'sub', 'font-size': 12 }, 'MeMo (정확도 %)'));
+})();
+</script>
+</body>
+</html>

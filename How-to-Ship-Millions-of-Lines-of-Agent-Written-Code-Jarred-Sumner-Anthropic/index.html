@@ -1,0 +1,1188 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- yn-lock:start -->
+<style id="yn-lock">html{display:none !important}</style>
+<script>
+(function(){
+  var ok = false;
+  try { ok = localStorage.getItem('yn-unlock') === "0ae0086b8105aef35e25d0e2067cd69300646d3c0e31981f80c62860117bad90"; } catch (e) {}
+  if (ok) { var s = document.getElementById('yn-lock'); s.parentNode.removeChild(s); return; }
+  location.replace(new URL('../', location.href).pathname + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+})();
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  document.addEventListener('keydown', function(e){
+    var c = e.code, mod = e.ctrlKey || e.metaKey;
+    if (e.key === 'F12' ||
+        (mod && e.shiftKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC')) ||
+        (e.metaKey && e.altKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC' || c === 'KeyU')) ||
+        (mod && c === 'KeyU')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
+</script>
+<!-- yn-lock:end -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to Ship Millions of Lines of Agent-Written Code — Jarred Sumner, Anthropic</title>
+<link rel="stylesheet" media="(prefers-color-scheme: light)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<link rel="stylesheet" media="(prefers-color-scheme: dark)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+  :root{
+    --bg:#fff; --surface:#f9fafb; --surface-2:#f2f4f6;
+    --text:#191f28; --text-sub:#4e5968; --text-mute:#8b95a1;
+    --line:#e5e8eb; --brand:#3182f6; --brand-soft:#e8f3ff;
+    --warn:#ff8a00; --warn-soft:#fff4e6;
+    --info:#00b8a9; --info-soft:#e4f8f6;
+    --ok:#03b26c; --ok-soft:#e5f8ef; --danger:#f04452; --danger-soft:#feeced;
+    /* 그림 범주색: 같은 대상(단계, 역할, 종류)은 문서 전체에서 같은 색 */
+    --c1:#c9e2ff; --c2:#ffe0b3; --c3:#c8f0d8; --c4:#f6d0f0; --c5:#fff1a8; --c6:#d9d4ff;
+    --radius:16px; --maxw:760px; --tocw:232px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#17171c; --surface:#1e1e24; --surface-2:#26262e;
+      --text:#eaeaef; --text-sub:#b0b8c1; --text-mute:#8b95a1;
+      --line:#2e2e38; --brand:#5b9dff; --brand-soft:#1b2a44;
+      --warn:#ffab4a; --warn-soft:#3a2a13;
+      --info:#4fd6c8; --info-soft:#123330;
+      --ok:#3fd68f; --ok-soft:#12301f; --danger:#ff6b76; --danger-soft:#3a1a1d;
+      --c1:#1f3d63; --c2:#5a3d12; --c3:#1c4a30; --c4:#4f2449; --c5:#4d4513; --c6:#352f66;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",
+      "Noto Sans KR","Segoe UI",Roboto,sans-serif;
+    font-size:17px; line-height:1.75; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px 96px}
+  a{color:var(--brand); text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ── 머리말 ─────────────────────────────────────────── */
+  header{padding:56px 0 28px; border-bottom:1px solid var(--line)}
+  header h1{margin:0 0 12px; font-size:34px; line-height:1.35; letter-spacing:-.03em}
+  .lede{margin:0 0 20px; font-size:18px; color:var(--text-sub)}
+  .meta{display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    font-size:14px; color:var(--text-mute)}
+  .meta .dot{opacity:.4}
+  .src-btn{display:inline-flex; align-items:center; gap:6px; margin-top:16px;
+    padding:10px 16px; border-radius:999px; background:var(--brand-soft);
+    color:var(--brand); font-size:14px; font-weight:600}
+  .src-btn:hover{text-decoration:none; filter:brightness(.97)}
+
+  /* ── 핵심 요약 ──────────────────────────────────────── */
+  .keypoints{margin:32px 0; padding:24px 26px; background:var(--surface);
+    border-radius:var(--radius)}
+  .keypoints h2{margin:0 0 14px; font-size:15px; font-weight:700; color:var(--brand);
+    letter-spacing:.02em}
+  .keypoints ol{margin:0; padding-left:20px}
+  .keypoints li{margin:8px 0; color:var(--text-sub)}
+  .keypoints li strong{color:var(--text)}
+
+  /* ── 목차 ──────────────────────────────────────────── */
+  /* 좁은 화면: 머리말 아래 상자. 넓은 화면(1100px+): 본문 오른쪽에 떠 있고,
+     지금 읽는 절이 파란색으로 표시돼요. */
+  nav.toc{margin:0 0 40px; padding:20px 24px; border:1px solid var(--line);
+    border-radius:var(--radius)}
+  nav.toc h2{margin:0 0 10px; font-size:14px; color:var(--text-mute); font-weight:600}
+  nav.toc ol{margin:0; padding-left:20px}
+  nav.toc li{margin:4px 0; font-size:15px}
+  nav.toc a{display:block; padding:3px 10px; margin-left:-10px; border-radius:8px;
+    color:var(--text-sub); line-height:1.5; transition:background .15s, color .15s}
+  nav.toc a:hover{text-decoration:none; color:var(--text)}
+  nav.toc a.active{color:var(--brand); font-weight:700; background:var(--brand-soft)}
+  @media (min-width:1100px){
+    .wrap{margin-left:max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2))}
+    nav.toc{position:fixed; z-index:20; top:72px; width:var(--tocw);
+      left:calc(max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2)) + var(--maxw) + 28px);
+      max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain;
+      margin:0; padding:14px 10px 14px 14px; background:var(--bg); scrollbar-width:thin}
+    nav.toc h2{margin-bottom:6px; font-size:13px}
+    nav.toc ol{list-style:none; padding:0}
+    nav.toc li{margin:1px 0; font-size:14px}
+    nav.toc a{margin-left:0; border-left:2px solid transparent; border-radius:0 8px 8px 0}
+    nav.toc a.active{border-left-color:var(--brand)}
+  }
+
+  /* ── 본문 ──────────────────────────────────────────── */
+  section{padding-top:16px; margin-bottom:44px; scroll-margin-top:24px}
+  section h2{margin:0 0 6px; font-size:25px; line-height:1.4; letter-spacing:-.02em}
+  section h3{margin:32px 0 6px; font-size:19px; letter-spacing:-.02em}
+  p{margin:14px 0}
+  ul,ol{padding-left:22px}
+  li{margin:6px 0}
+  strong{font-weight:700}
+
+  .stamp{display:inline-block; margin-bottom:14px; padding:3px 10px; border-radius:8px;
+    background:var(--surface-2); color:var(--text-mute);
+    font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums}
+  a.stamp:hover{background:var(--brand-soft); color:var(--brand); text-decoration:none}
+
+  :target{scroll-margin-top:24px}
+  li:target,.hit{background:var(--brand-soft); border-radius:8px; transition:background .6s}
+  .tail li.hit{padding-inline:8px; margin-inline:-8px}
+  /* 단어집·출처로 건너뛴 뒤 읽던 자리로 돌아가는 버튼 */
+  #jump-back{position:fixed; z-index:40; left:50%; transform:translateX(-50%);
+    bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+    padding:11px 18px; border:0; border-radius:999px; background:var(--brand); color:#fff;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer; touch-action:manipulation;
+    box-shadow:0 8px 24px rgba(0,0,0,.22)}
+
+  /* ── 그림 ──────────────────────────────────────────── */
+  figure{margin:28px 0}
+  figure img{width:100%; height:auto; display:block; border-radius:12px;
+    border:1px solid var(--line); background:var(--surface)}
+  figcaption{margin-top:10px; font-size:14px; color:var(--text-mute); line-height:1.6}
+  figcaption a{color:var(--text-mute); text-decoration:underline; text-underline-offset:3px}
+
+  /* ── 표 ────────────────────────────────────────────── */
+  .table-scroll{margin:26px 0; overflow-x:auto; -webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse; width:100%; min-width:460px; font-size:15.5px}
+  th,td{padding:13px 14px; text-align:left; border-bottom:1px solid var(--line);
+    vertical-align:top}
+  thead th{background:var(--surface); font-size:14px; color:var(--text-sub);
+    font-weight:700; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  /* 화면보다 긴 표: 머리글이 읽는 동안 화면 위에 따라붙어요 (스크립트가 복제해서 띄워요) */
+  .thead-float{position:fixed; z-index:30; top:env(safe-area-inset-top, 0px); overflow:hidden;
+    background:var(--bg); box-shadow:0 4px 10px -4px rgba(0,0,0,.25)}
+  .thead-float table{min-width:0; table-layout:fixed; margin:0}
+  .thead-float th{box-sizing:border-box}
+  td code{font-size:13.5px}
+
+  /* ── 용어 팝업 ─────────────────────────────────────── */
+  /* 탭·클릭하면 카드가 고정돼요. 마우스는 올리기만 해도 미리 보여요. */
+  .term{border-bottom:1.5px dotted var(--brand); color:inherit; cursor:pointer;
+    background:none; border-radius:2px}
+  .term:hover,.term.open{background:var(--brand-soft)}
+  .term:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
+  #tip{position:fixed; z-index:50; width:max-content; max-width:min(360px, calc(100vw - 24px));
+    padding:14px 16px; background:var(--bg); color:var(--text);
+    border:1px solid var(--line); border-radius:14px;
+    font-size:14.5px; line-height:1.65; letter-spacing:-.01em;
+    box-shadow:0 10px 32px rgba(0,0,0,.18); opacity:0; visibility:hidden;
+    transition:opacity .12s ease}
+  #tip.on{opacity:1; visibility:visible}
+  #tip .tt{display:block; font-weight:700; font-size:15.5px}
+  #tip .te{display:block; margin-bottom:6px; font-size:12.5px; color:var(--text-mute)}
+  #tip .go{display:inline-block; margin-top:8px; font-size:13px; font-weight:600}
+
+  /* ── 박스 두 종류 ───────────────────────────────────
+     .more — 영상에 없던 내용을 바깥 출처에서 가져온 것 (출처 링크 필수)
+     .note — 문서를 읽는 데 필요한 안내 (재구성 영상 등, 출처 없음) */
+  aside{margin:26px 0; padding:20px 22px; border-radius:var(--radius)}
+  aside .tag{display:block; margin-bottom:8px; font-size:13px; font-weight:700}
+  aside p{margin:8px 0}
+  aside p:last-child{margin-bottom:0}
+  aside .cite{font-size:13.5px; color:var(--text-sub)}
+  aside.more{background:var(--warn-soft)}
+  aside.more .tag{color:var(--warn)}
+  aside.note{background:var(--info-soft)}
+  aside.note .tag{color:var(--info)}
+  aside .table-scroll{margin:12px 0 0}
+  aside table{min-width:320px; font-size:14.5px}
+  aside th,aside td{padding:9px 12px}
+
+  /* ── 직접 그린 그림 ────────────────────────────────── */
+  figure.diagram{padding:20px; border:1px solid var(--line); border-radius:12px;
+    background:var(--surface); overflow-x:auto}
+  /* 글자 크기는 svg 에 두고 text 가 물려받아요. 그래야 text 의 font-size 속성이 이겨요. */
+  figure.diagram svg{display:block; width:100%; height:auto; min-width:460px;
+    color:var(--text); font-family:inherit; font-size:13px}
+  figure.diagram svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  figure.diagram svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:1.5}
+  figure.diagram svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  figure.diagram svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  figure.diagram svg text{fill:var(--text)}
+  figure.diagram svg text.sub{fill:var(--text-mute); font-size:11.5px}
+  figure.diagram svg text.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace; font-size:12px}
+  /* 범주색: .c1~.c6 은 칸·막대를 칠해요 */
+  svg .c1{fill:var(--c1)} svg .c2{fill:var(--c2)} svg .c3{fill:var(--c3)}
+  svg .c4{fill:var(--c4)} svg .c5{fill:var(--c5)} svg .c6{fill:var(--c6)}
+  svg .cell{stroke:var(--text-mute); stroke-width:1}
+  svg .ok{fill:var(--ok-soft); stroke:var(--ok); stroke-width:1.5}
+  svg .bad{fill:var(--danger-soft); stroke:var(--danger); stroke-width:1.5}
+  svg .ring{fill:none; stroke:var(--brand); stroke-width:2; stroke-dasharray:5 4}
+  svg .dim{opacity:.35}
+  svg .axis{stroke:var(--line); stroke-width:1}
+  svg marker path{fill:var(--text-mute); stroke:none}
+  svg .bar{fill:var(--brand)} svg .bar.alt{fill:var(--warn)}
+  figure.diagram pre.mermaid{margin:0; padding:0; border:0; background:none; text-align:center}
+
+  /* ── 직접 돌려 보기 (explore) ───────────────────────────
+     controls(버튼·슬라이더) · legend · stage(svg) · readout(현재 값·이벤트 로그) */
+  .explore{margin:28px 0; padding:18px; border:1px solid var(--line); border-radius:var(--radius);
+    background:var(--surface)}
+  .explore > .tag{display:block; margin-bottom:10px; font-size:13px; font-weight:700; color:var(--brand)}
+  .explore .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px}
+  .explore button{padding:8px 14px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); color:var(--text); font:inherit; font-size:14.5px; cursor:pointer;
+    touch-action:manipulation}
+  .explore button.primary{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600}
+  .explore button:disabled{opacity:.45; cursor:default}
+  .explore label{display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text-sub)}
+  .explore input[type=range]{width:min(220px, 60vw); accent-color:var(--brand)}
+  .explore output,.explore .val{font-variant-numeric:tabular-nums; font-weight:700; color:var(--text)}
+  .explore .legend{display:flex; flex-wrap:wrap; gap:6px 14px; margin:0 0 10px; font-size:13px; color:var(--text-sub)}
+  .explore .legend i{display:inline-block; width:12px; height:12px; margin-right:5px; border-radius:3px;
+    vertical-align:-1px; border:1px solid var(--text-mute)}
+  .explore .stage{display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:14px}
+  .explore .stage > *{min-width:0}
+  .explore svg{display:block; width:100%; height:auto; color:var(--text); font-family:inherit; font-size:13px}
+  .explore svg text{fill:var(--text)}
+  .explore svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  .explore svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:2}
+  .explore svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  .explore svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  .explore .readout{font-size:14px; color:var(--text-sub)}
+  .explore .events{max-height:220px; overflow:auto; margin:0; padding:10px 12px; list-style:none;
+    background:var(--bg); border:1px solid var(--line); border-radius:10px;
+    font-size:13px; line-height:1.55}
+  .explore .events li{margin:2px 0}
+  .explore .try{margin:14px 0 0; padding:12px 14px; background:var(--bg); border-radius:12px; font-size:15px}
+  .explore .try b{display:block; margin-bottom:4px; color:var(--brand); font-size:13px}
+  .explore .try ol{margin:0; padding-left:20px}
+  @media (max-width:640px){ .explore .stage{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ .explore *{transition:none!important; animation:none!important} }
+
+  /* ── 따라 하기 단계 · 체크리스트 ─────────────────────── */
+  ol.steps{list-style:none; counter-reset:step; padding:0; margin:20px 0}
+  ol.steps > li{counter-increment:step; position:relative; margin:0 0 14px; padding:14px 16px 14px 56px;
+    background:var(--surface); border-radius:12px}
+  ol.steps > li::before{content:counter(step); position:absolute; left:16px; top:14px; width:28px; height:28px;
+    border-radius:50%; background:var(--brand); color:#fff; font-weight:700; font-size:14px;
+    display:flex; align-items:center; justify-content:center}
+  ol.steps .done{display:block; margin-top:6px; font-size:14px; color:var(--text-mute)}
+  ol.steps .done::before{content:"확인 · "; font-weight:700; color:var(--info)}
+  ul.checklist{list-style:none; padding:0}
+  ul.checklist li{position:relative; padding-left:30px; margin:10px 0}
+  ul.checklist li::before{content:""; position:absolute; left:2px; top:6px; width:16px; height:16px;
+    border:2px solid var(--brand); border-radius:4px}
+
+  /* ── 단어집 ─────────────────────────────────────────── */
+  .g-filter{width:100%; margin:0 0 12px; padding:10px 14px; border:1px solid var(--line);
+    border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:15px}
+  dl.glossary{margin:0}
+  dl.glossary .g{padding:12px 4px; border-bottom:1px solid var(--line); scroll-margin-top:24px}
+  dl.glossary .g:target{background:var(--brand-soft); border-radius:8px; padding-inline:12px}
+  dl.glossary dt{font-weight:700}
+  dl.glossary dt .en{margin-left:8px; font-weight:400; font-size:13px; color:var(--text-mute)}
+  dl.glossary dd{margin:4px 0 0; font-size:15px; color:var(--text-sub)}
+
+  /* ── 인용 ──────────────────────────────────────────── */
+  blockquote{margin:24px 0; padding:4px 0 4px 18px; border-left:3px solid var(--line);
+    color:var(--text-sub)}
+  blockquote p{margin:6px 0}
+  blockquote cite{display:block; margin-top:8px; font-size:13.5px; color:var(--text-mute);
+    font-style:normal}
+
+  /* ── 코드 ──────────────────────────────────────────── */
+  code{padding:2px 6px; border-radius:6px; background:var(--surface-2);
+    font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,Consolas,monospace;
+    font-size:.88em}
+  pre{margin:22px 0; padding:18px 20px; border-radius:12px; background:var(--surface);
+    border:1px solid var(--line); overflow-x:auto; line-height:1.6}
+  pre code{padding:0; background:none; font-size:14px}
+  pre code.hljs{padding:0; background:none}
+
+  /* ── 꼬리말 ────────────────────────────────────────── */
+  .tail{margin-top:56px; padding-top:32px; border-top:1px solid var(--line)}
+  .tail h2{font-size:20px; margin:0 0 14px}
+  .tail + .tail{margin-top:40px}
+  .tail ol{padding-left:20px}
+  .tail li{margin:10px 0; font-size:15px; color:var(--text-sub); scroll-margin-top:24px}
+  footer{margin-top:48px; padding-top:24px; border-top:1px solid var(--line);
+    font-size:13.5px; color:var(--text-mute)}
+
+  @media (max-width:640px){
+    body{font-size:16px}
+    header{padding-top:36px}
+    header h1{font-size:27px}
+    section h2{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>How to Ship Millions of Lines of Agent-Written Code — Jarred Sumner, Anthropic</h1>
+  <p class="lede">Bun 창시자가 Claude와 46일 동안 AOT 컴파일러를 다섯 번 다시 쓰며 배운 검증 방법이에요</p>
+  <div class="meta">
+    <span>AI Engineer</span><span class="dot">·</span>
+    <span>영상 22:29</span><span class="dot">·</span>
+    <span>읽는 데 약 22분</span>
+  </div>
+  <a class="src-btn" href="https://www.youtube.com/watch?v=TvsF67C2F54" target="_blank" rel="noopener">
+    원본 영상 보러 가기 →
+  </a>
+</header>
+
+<div class="keypoints">
+  <h2>핵심만 먼저</h2>
+  <ol>
+    <li>에이전트가 쓴 큰 코드를 믿으려면 어떻게 검증할지부터 정해야 해요. 모델이 손댈 수 없는 테스트를 처음부터 설계에 넣어요.</li>
+    <li>Claude Code를 Rust로 다시 쓰지 않은 이유도 테스트예요. 테스트가 소스를 직접 불러와서, 옮기려면 테스트까지 다시 써야 했어요.</li>
+    <li><span class="term" data-term="AOT 컴파일러" data-en="Ahead-of-time compiler" data-desc="프로그램을 실행하기 전에 기계어로 미리 컴파일해 두는 컴파일러예요. 실행할 때마다 컴파일하는 비용이 사라져서 시작이 빨라지고 메모리를 덜 써요." data-g="1">AOT(Ahead-Of-Time) 컴파일러</span>는 프로젝트보다 먼저 있던 테스트 수십만 개와 'JIT·AOT·타입 제거 AOT의 출력이 같아야 한다'는 규칙, 퍼저로 검증했어요.</li>
+    <li>46일 동안 컴파일러를 다섯 번 새로 썼고, 지금 버전으로 Claude Code가 2.2배 빨리 뜨고 메모리를 4.4배 덜 써요.</li>
+    <li>사람의 일은 감시와 방향 잡기예요. 계속 재측정하고 더 야심 차게 하라고 밀어야 모델이 0.1% 개선에 머물지 않아요.</li>
+  </ol>
+</div>
+
+<nav class="toc">
+  <h2>목차</h2>
+  <ol>
+    <li><a href="#s1">Bun에 AOT 컴파일러를 넣은 수백만 줄짜리 PR</a></li>
+    <li><a href="#s2">왜 AOT였고, 왜 Rust로 다시 쓰지 않았나요</a></li>
+    <li><a href="#s3">결과: 시작 2.2배, 메모리 4.4배</a></li>
+    <li><a href="#s4">테스트를 먼저 정하고 짓기</a></li>
+    <li><a href="#s5">46일 동안 컴파일러 다섯 개</a></li>
+    <li><a href="#s6">서브에이전트와 매시간 스코어카드</a></li>
+    <li><a href="#s7">하루 종일 하는 일과 교훈</a></li>
+    <li><a href="#corrections">자막 표기 바로잡기</a></li>
+    <li><a href="#glossary">이 글에 나온 용어</a></li>
+    <li><a href="#sources">참고한 곳</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="s1">
+  <a class="stamp" href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=0s" target="_blank" rel="noopener">00:00</a>
+  <h2>Bun에 AOT 컴파일러를 넣은 수백만 줄짜리 PR</h2>
+<p>Bun은 Claude Code를 돌리는 JavaScript 런타임이에요. 발표자 Jarred Sumner는 Bun을 만든 사람이고, 지금은 Anthropic에서 일해요. 최근 Bun에 AOT 컴파일러를 넣는 PR(Pull Request)을 머지했는데, 몇백만 줄 규모예요. 여름에 Bun 전체를 Rust로 다시 쓴 것보다도 큰 프로젝트였대요.</p>
+<p>발표는 모델이 맡아 온 일의 크기부터 보여 줘요. 맨 아래 주황색 줄이 이번 이야기예요.</p>
+<figure>
+  <img src="assets/frame-0105.webp" alt="What can models do today? 제목 아래 2021 autocomplete a line of code, 2023 write some tests, 2025 fix this bug and open a PR, 2026 summer rewrite Bun in Rust, 2026 fall build an ahead-of-time JavaScript compiler가 나열된 슬라이드">
+  <figcaption>
+    한 줄 자동완성에서 시작해 5년 만에 컴파일러 하나를 통째로 맡기는 단계까지 왔어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=65s" target="_blank" rel="noopener">영상 01:05에서 보기</a>
+  </figcaption>
+</figure>
+<p>시작 프롬프트는 짧아요. 9월 27일 Claude Code에 보낸 메시지에서 '건전한 타입과 AoT를 Bun과 WebKit에 넣어라', 'Claude Code에 Go 수준의 성능과 메모리 사용량을 줘라', 'WebKit은 마음대로 고쳐도 된다', '야심 차게 하라'는 네 가지를 읽을 수 있어요. Bun은 내부에서 WebKit의 <span class="term" data-term="JavaScriptCore" data-en="JavaScriptCore" data-desc="WebKit(사파리)의 JavaScript 엔진이에요. Bun이 내부에서 이 엔진을 써서, 이번 작업은 엔진 코드까지 고쳤어요." data-g="2">JavaScriptCore</span>를 엔진으로 쓰기 때문에 엔진 쪽까지 손댈 수 있게 열어 둔 거예요.</p>
+<figure>
+  <img src="assets/frame-0131.webp" alt="Claude Code 터미널 화면. Sep 27, 12:26 am, ~/code/WebKit 경로에서 Build sound types and AoT into bun and webkit. … Give Claude Code Go-like performance and memory usage. Modify WebKit freely to do so. Be ambitious! 라고 입력한 프롬프트">
+  <figcaption>
+    목표(Go 수준 성능)와 권한(WebKit 자유 수정), 태도(야심 차게)만 정했어요. 방법은 정하지 않았어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=91s" target="_blank" rel="noopener">영상 01:31에서 보기</a>
+  </figcaption>
+</figure>
+<p>이 작업에 에이전트가 28,547개 돌았어요. 아래 슬라이드에서 점 하나가 에이전트 하나, 색 하나가 컴파일러 버전 하나예요. 한 달 남짓 동안 컴파일러를 다섯 번 새로 썼다는 게 색 띠로 보여요. 처음 두 띠는 얇고, 파란 띠는 거의 내보낼 뻔했던 버전이에요. 빌드가 너무 오래 걸려서 한 번 더 썼고, 마지막 주황 띠가 다음 주에 나갈 버전이에요.</p>
+<figure>
+  <img src="assets/frame-0200.webp" alt="28,547 agents. Each dot is an agent. Each color is a compiler. 라는 제목 아래 보라, 초록, 파랑, 주황 띠로 나뉜 점 격자">
+  <figcaption>
+    파랑과 주황 띠가 대부분이에요. 뒤쪽 버전에 에이전트가 가장 많이 들어갔어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=120s" target="_blank" rel="noopener">영상 02:00에서 보기</a>
+  </figcaption>
+</figure>
+<p>그리고 발표 전체를 관통하는 한 문장이 나와요. 무엇을 어떻게 짓느냐보다 <b>어떻게 검증하느냐</b>가 접근법을 정한다는 거예요.</p>
+<figure>
+  <img src="assets/frame-0223.webp" alt="Design for testability from the start, In a way the model can’t game 이라고 적힌 검은 슬라이드">
+  <figcaption>
+    처음부터 테스트할 수 있게 설계하되, 모델이 꼼수로 통과할 수 없는 방식이어야 해요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=143s" target="_blank" rel="noopener">영상 02:23에서 보기</a>
+  </figcaption>
+</figure>
+<blockquote>
+  <p>the approach you go with for how to build it is entirely driven by how do you verify that it actually is going to like work</p>
+  <p>어떻게 지을지는 전적으로, 그게 정말 돌아간다는 걸 어떻게 검증할지가 정해요.</p>
+  <cite>— 영상 02:14</cite>
+</blockquote>
+</section>
+
+<section id="s2">
+  <a class="stamp" href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=147s" target="_blank" rel="noopener">02:27</a>
+  <h2>왜 AOT였고, 왜 Rust로 다시 쓰지 않았나요</h2>
+<p>왜 하필 AOT 컴파일러였는지부터 설명해요. 슬라이드는 JavaScript가 느린 이유를 두 개로 나눠요. 왼쪽 주황 격자는 CPU(Central Processing Unit) 시간의 47%가 코드 컴파일에 쓰인다는 뜻이고, 오른쪽은 16코어 중 1코어만 JavaScript를 돌린다는 뜻이에요.</p>
+<figure>
+  <img src="assets/frame-0253.webp" alt="Why is JavaScript slow? 1. The JIT 47% of the CPU time is compiling, 2. Threads 1 of 16 cores runs your JavaScript. 각주 Type-checking Effect with TypeScript 6 in Bun’s JIT, on a MacBook Pro">
+  <figcaption>
+    47%는 TypeScript 6로 타입 검사를 Bun JIT(Just-In-Time)에서 돌렸을 때 잰 값이에요. 발표자는 보통 JavaScript 앱이면 CPU 시간의 대략 절반이라고 말해요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=173s" target="_blank" rel="noopener">영상 02:53에서 보기</a>
+  </figcaption>
+</figure>
+<p>Rust나 Go로 다시 쓰는 팀이 많은 것도 결국 이 두 가지 때문이라는 게 발표자의 해석이에요. JIT는 실행하면서 필요한 부분을 그때그때 컴파일하고, AOT는 실행 전에 한 번에 컴파일해요. 위 줄의 주황 칸이 실행 중간중간 끼어드는 컴파일이고, 아래 줄은 Compile이 Run 앞에 한 번만 있어요.</p>
+<figure>
+  <img src="assets/frame-0317.webp" alt="What’s an ahead-of-time compiler? Just-in-time (JIT): compiles while your code runs 줄에는 주황 칸이 중간중간 끼어 있고, Ahead-of-time (AOT): compiles before your code runs 줄에는 Compile 칸 다음 Run 칸이 이어지는 그림">
+  <figcaption>
+    컴파일을 실행 전에 몰아서 끝내면 실행 중에는 코드만 돌아요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=197s" target="_blank" rel="noopener">영상 03:17에서 보기</a>
+  </figcaption>
+</figure>
+<p>Claude Code에서 이 차이가 특히 커요. 클라우드나 iOS 앱에서 세션이 수십 개 뜨면, 세션마다 같은 코드를 처음부터 다시 컴파일해요. 각주에 따르면 Claude Code 하나를 JIT로 띄우는 데 430ms와 158MB가 들어요(Linux x64).</p>
+<figure>
+  <img src="assets/frame-0341.webp" alt="Claude Code in the cloud. Claude Code 창 수십 개가 격자로 놓여 있고 Every session compiles the same code, 각주 430 ms and 158 MB to start Claude Code. Linux x64, in a JIT.">
+  <figcaption>
+    같은 코드를 세션 수만큼 반복해서 컴파일하는 낭비예요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=221s" target="_blank" rel="noopener">영상 03:41에서 보기</a>
+  </figcaption>
+</figure>
+<h3>Rust로 다시 쓰지 않은 이유</h3>
+<p>Bun 팀은 이미 Bun을 Zig에서 Rust로 11일 만에 옮겼어요. 그러니 Claude Code도 TypeScript에서 Rust로 옮기자는 이야기가 당연히 나왔어요. 슬라이드의 물음표가 그 고민이에요.</p>
+<figure>
+  <img src="assets/frame-0405.webp" alt="We rewrote Bun in Rust. Why not Claude Code? Bun Zig → Rust 11 days, Claude Code TypeScript → Rust ? 라고 적힌 슬라이드">
+  <figcaption>
+    Bun은 11일이 걸렸어요. Claude Code는 물음표로 남겼어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=245s" target="_blank" rel="noopener">영상 04:05에서 보기</a>
+  </figcaption>
+</figure>
+<p>답은 테스트에 있어요. Bun의 테스트는 <code>bun install</code>을 별도 프로세스로 띄우고 종료 코드만 확인해요. 테스트가 런타임이 무슨 언어로 쓰였는지 몰라도 되니, Zig 버전과 Rust 버전에 똑같이 돌릴 수 있었어요. 아래 칸에 건너뛰거나 지운 테스트가 0개라고 적혀 있어요.</p>
+<figure>
+  <img src="assets/frame-0420.webp" alt="Bun’s tests run bun. test(“bun install”) 코드가 Bun.spawn으로 bun install을 실행하고 종료 코드가 0인지 확인. 아래 Bun in Zig pass, Bun in Rust pass, Same tests 0 tests skipped or deleted">
+  <figcaption>
+    테스트가 바깥에서 실행 결과만 보기 때문에 구현 언어가 바뀌어도 그대로 써요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=260s" target="_blank" rel="noopener">영상 04:20에서 보기</a>
+  </figcaption>
+</figure>
+<p>Claude Code의 테스트는 달라요. <code>../src/wrapText</code>처럼 소스 코드를 직접 import해서 함수를 불러요. Rust 버전에는 이 테스트를 하나도 돌릴 수 없어요. 테스트까지 다시 쓰면 그 순간부터 테스트를 믿을 수 없게 되니, 너무 위험하다고 판단했어요.</p>
+<figure>
+  <img src="assets/frame-0432.webp" alt="Claude Code’s tests import its source code. import { wrapText } from “../src/wrapText” 와 test(“wraps long lines”) 코드, 아래 None of these tests can run on a Rust version, Rewriting the test suite is risky">
+  <figcaption>
+    빨간 줄이 결론이에요. 테스트를 다시 쓰는 건 위험해요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=272s" target="_blank" rel="noopener">영상 04:32에서 보기</a>
+  </figcaption>
+</figure>
+<p>그래서 질문을 바꿨어요. Rust로 옮기는 대신 JavaScript를 그냥 빠르게 만들면 어떨까로요. 그 결과물이 <code>bun compile app.ts</code> 한 줄이에요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Bun 공식 블로그의 Rust 재작성 글에 따르면 작업은 5월 3일부터 5월 14일 머지까지 11일 걸렸어요. 옮기기 전 Zig 코드는 주석 빼고 약 535,496줄이었어요. 글은 Bun의 테스트가 TypeScript로 쓰여서 런타임의 언어에 의존하지 않는다고 적고, 최종적으로 건너뛰거나 지운 테스트가 0개였다고 밝혀요. 발표의 설명과 같아요.</p>
+  <p class="cite">출처: <a href="https://bun.com/blog/bun-in-rust" target="_blank" rel="noopener">Bun 블로그 — Rewriting Bun in Rust</a></p>
+</aside>
+</section>
+
+<section id="s3">
+  <a class="stamp" href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=282s" target="_blank" rel="noopener">04:42</a>
+  <h2>결과: 시작 2.2배, 메모리 4.4배</h2>
+<p>결과부터 볼게요. Claude Code를 bun compile로 컴파일하면 JIT로 돌릴 때보다 이렇게 바뀌어요. 회색 막대가 JIT, 주황 막대가 bun compile이고, 오른쪽 빨간 숫자가 배수예요.</p>
+<figure>
+  <img src="assets/frame-0520.webp" alt="Claude Code starts 2.2x faster and uses 4.4x less memory. Startup time 430 ms → 194 ms 2.2x, Memory 158 MB → 36 MB 4.4x, CPU time 1.82 s → 0.63 s 2.9x, Instructions 6.4 billion → 1.5 billion 4.2x 막대 그래프">
+  <figcaption>
+    메모리가 가장 크게 줄었어요. 각주: Linux x64, 메모리는 프롬프트 대기 시점, CPU 시간과 명령어 수는 5턴 기준.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=320s" target="_blank" rel="noopener">영상 05:20에서 보기</a>
+  </figcaption>
+</figure>
+<p>말로는 메모리 약 4배, 시작 약 2배라고 했고, 슬라이드의 정확한 값은 4.4배와 2.2배예요. 지금은 Anthropic 내부에서 먼저 써 보는 중이고 곧 외부에도 나온다고 해요.</p>
+<h3>Go로 옮긴 TypeScript 7과 비교</h3>
+<p>흥미로운 비교가 하나 더 있어요. TypeScript 팀은 컴파일러를 손으로 Go로 옮겨 TypeScript 7을 만들었어요. 그런데 TypeScript 6를 bun compile로 컴파일하면, 스레드 하나만 쓸 때는 Go로 옮긴 버전보다 빨라요. 주황 막대 4.2초가 바로 아래 회색 막대 4.8초보다 짧아요.</p>
+<figure>
+  <img src="assets/frame-0556.webp" alt="Type-checking Effect with TypeScript. TypeScript 7 (Go) All threads 2.4 s, TypeScript 6 + bun compile One thread 4.2 s, TypeScript 7 (Go) One thread 4.8 s, TypeScript 6 + Node.js One thread 13.9 s, TypeScript 6 + Bun’s JIT One thread 14.5 s">
+  <figcaption>
+    같은 TypeScript 6 코드를 Node.js보다 3.3배, Bun JIT보다 3.5배 빨리 돌려요. 스레드를 다 쓰는 TypeScript 7(2.4초)에는 아직 못 미쳐요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=356s" target="_blank" rel="noopener">영상 05:56에서 보기</a>
+  </figcaption>
+</figure>
+<p>발표자는 AOT 버전에도 스레드를 넣을 계획인데 아직 하지 않았다고 해요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>TypeScript 7은 TypeScript 팀이 공식 발표한 버전이에요. 발표 글은 목표를 현대 하드웨어를 최대한 쓰는, Go로 만든 TypeScript의 네이티브 포트라고 적어요. 영상이 비교 대상으로 삼은 게 바로 이 버전이에요.</p>
+  <p class="cite">출처: <a href="https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/" target="_blank" rel="noopener">TypeScript 블로그 — Announcing TypeScript 7.0</a></p>
+</aside>
+<h3>타입은 믿지 않고 예측으로 써요</h3>
+<p>TypeScript 타입은 틀릴 수 있어요. <code>double(n: number)</code>라고 선언해 놓고 <code>JSON.parse</code>로 문자열 "3"을 넣으면, 실제로는 <code>n + n</code>이 문자열 이어 붙이기가 돼서 "33"이 나와요. Node.js도 bun compile도 똑같이 "33"을 내요. 컴파일러는 타입을 그대로 믿지 않고 예측으로만 써요.</p>
+<figure>
+  <img src="assets/frame-0632.webp" alt="What if the types are wrong? function double(n: number) { return n + n } 와 double(JSON.parse(문자열 3)) 코드 옆에 Node.js “33”, bun compile “33”, 아래 Types only affect performance">
+  <figcaption>
+    타입이 틀려도 결과는 같아요. 타입은 성능에만 영향을 줘요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=392s" target="_blank" rel="noopener">영상 06:32에서 보기</a>
+  </figcaption>
+</figure>
+<p>발표자는 이런 문제가 모델에 잘 맞는다고 봐요. 모델은 컴파일러를 잘 쓰고, 맞았는지 확인할 테스트도 아주 많기 때문이에요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Bun의 AOT 동작 설명 페이지도 같은 원칙을 적어 둬요. 선언된 타입은 검사를 절대 없애지 않는다고 하고, 타입은 무엇을 추측할지 고르는 데만 쓴다고 해요. 추측이 틀리면 인터프리터로 돌아가지 않고 미리 컴파일해 둔 일반 경로로 넘어가요.</p>
+  <p class="cite">출처: <a href="https://bun.com/bun-aot-how" target="_blank" rel="noopener">Bun — How Bun’s ahead-of-time compiler works</a></p>
+</aside>
+</section>
+
+<section id="s4">
+  <a class="stamp" href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=417s" target="_blank" rel="noopener">06:57</a>
+  <h2>테스트를 먼저 정하고 짓기</h2>
+<p>발표자는 세 프로젝트를 테스트 관점에서 나란히 놓아요. 초록은 쉬운 칸, 빨강은 어려운 칸이에요. Claude Code를 Rust로 옮기는 안만 세 줄 모두 빨갛고, bun compile은 Bun Rust 재작성처럼 세 줄 모두 초록이에요.</p>
+<figure>
+  <img src="assets/frame-0659.webp" alt="How would you test it? 표. 열은 Bun in Rust, Claude Code in Rust, bun compile. Tests 행은 Already there, Rewrite first, Already there. Compare to 행은 Bun in Zig, Harder, The JIT. Fuzzing 행은 Every parser, Harder to trust, Any program">
+  <figcaption>
+    bun compile은 비교 대상(JIT)이 이미 있고, 어떤 프로그램이든 퍼징 재료가 돼요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=419s" target="_blank" rel="noopener">영상 06:59에서 보기</a>
+  </figcaption>
+</figure>
+<p>표를 우리말로 옮기면 이래요.</p>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th></th><th>Bun을 Rust로</th><th>Claude Code를 Rust로</th><th>bun compile</th></tr></thead>
+    <tbody>
+      <tr><td>테스트</td><td>이미 있음</td><td>먼저 다시 써야 함</td><td>이미 있음</td></tr>
+      <tr><td>비교 대상</td><td>Zig 버전 Bun</td><td>더 어려움</td><td>JIT</td></tr>
+      <tr><td><span class="term" data-term="퍼징" data-en="Fuzzing" data-desc="자동으로 만든 입력이나 프로그램을 대량으로 넣어 버그를 찾는 테스트 방법이에요. 여기서는 생성기가 만든 프로그램을 JIT와 AOT로 돌려 결과를 비교해요." data-g="4">퍼징</span></td><td>모든 파서</td><td>믿기 어려움</td><td>모든 프로그램</td></tr>
+    </tbody>
+  </table>
+</div>
+<h3>프로젝트보다 먼저 있던 테스트</h3>
+<p>핵심은 테스트를 거의 직접 쓰지 않아도 된다는 점이에요. 실제로는 많이 쓰지만, 이 프로젝트 전에 이미 있던 테스트는 에이전트가 손댈 수 없으니 믿을 수 있어요. 슬라이드에 다섯 묶음이 나와요. Claude Code 560,000개, <span class="term" data-term="test262" data-en="Test262" data-desc="JavaScript 표준(ECMAScript)을 제대로 구현했는지 확인하는 공식 적합성 테스트 묶음이에요. 엔진끼리 같은 잣대로 비교할 수 있어요." data-g="3">test262</span> 53,578개, WebKit 11,852개, Bun 테스트 파일 2,188개, Node.js 테스트 파일 3,656개예요.</p>
+<figure>
+  <img src="assets/frame-0711.webp" alt="Tests that predate this project. Claude Code 560,000 tests, test262 53,578 tests, WebKit 11,852 tests, Bun 2,188 test files, Node.js 3,656 test files">
+  <figcaption>
+    Claude Code의 테스트가 압도적으로 많아요. Rust로 옮겼다면 이걸 다 다시 써야 했어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=431s" target="_blank" rel="noopener">영상 07:11에서 보기</a>
+  </figcaption>
+</figure>
+<p>여기에 Bun 자체 테스트 러너도 AOT 모드로 돌게 만들었어요. <code>bun test --aot</code>를 쓰면 테스트와 테스트 대상 코드를 함께 컴파일해요. 그래서 어떤 테스트 묶음이든 컴파일러 테스트가 돼요.</p>
+<figure>
+  <img src="assets/frame-0747.webp" alt="Any test suite can test the compiler. 큰 글씨로 $ bun test --aot, 아래 Compiles your tests and the code they test">
+  <figcaption>
+    테스트 러너까지 컴파일하니, 기존 테스트 묶음이 그대로 컴파일러 검증 도구가 돼요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=467s" target="_blank" rel="noopener">영상 07:47에서 보기</a>
+  </figcaption>
+</figure>
+<p>결과는 62,858개 테스트가 JIT와 같은 결과를 내요. 표의 맨 오른쪽 Different 열을 보면 결과가 다른 건 WebKit 8개, Bun 3개뿐이에요. Refused는 컴파일러가 처리를 거부한 경우예요.</p>
+<figure>
+  <img src="assets/frame-0759.webp" alt="62,858 tests match the JIT 표. 열은 Same result, Refused, Different. test262 49,473 / 1,685 / 0, WebKit 8,624 / 508 / 8, Node.js 2,894 / 81 / 0, Bun 1,867 / 15 / 3">
+  <figcaption>
+    다른 결과 11개는 대부분 의도한 호환성 변경 때문이에요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=479s" target="_blank" rel="noopener">영상 07:59에서 보기</a>
+  </figcaption>
+</figure>
+<p>발표자는 일부러 넣은 호환성 변경이 두 가지라고 말해요. 대부분 <span class="term" data-term="프로토타입 오염" data-en="Prototype pollution" data-desc="공격자가 Object.prototype 같은 공용 프로토타입에 속성을 넣거나 바꾸는 취약점이에요. 모든 객체가 그 속성을 물려받아 권한 우회 같은 문제가 생겨요." data-g="6">프로토타입 오염</span> 공격을 막는 보안 조치인데, 성능에도 도움이 돼요. 실패하는 테스트가 거의 이 때문이에요.</p>
+<h3>세 버전의 출력이 같아야 해요</h3>
+<p>이 문제가 에이전트에 잘 맞는 이유가 하나 더 있어요. 같은 프로그램을 세 가지로 돌릴 수 있어요. 아래 세 칸이 각각 JIT로 실행, AOT로 컴파일, 타입을 지운 JavaScript를 AOT로 컴파일한 경우예요. 셋 다 6을 내야 해요.</p>
+<figure>
+  <img src="assets/frame-0832.webp" alt="Any JavaScript program is a test. 세 칸 bun run app.ts (JIT), bun compile app.ts (AOT), bun compile app.js (AOT, types removed)가 모두 6을 출력하고 등호로 이어짐. 아래 The output has to be the same, CI runs 18,454 programs like this on every pull request">
+  <figcaption>
+    세 버전이 같게 동작하면 적어도 그 프로그램에서는 맞다는 뜻이에요. CI(Continuous Integration)는 PR마다 이런 프로그램 18,454개를 돌려요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=512s" target="_blank" rel="noopener">영상 08:32에서 보기</a>
+  </figcaption>
+</figure>
+<p>이 구조 덕분에 퍼징을 마음껏 할 수 있어요. Claude에게 여러 패턴의 코드를 만들어 내는 생성기를 쓰게 했어요. 생성기가 352개, 5일 동안 만든 프로그램이 4,900만 개예요. 왼쪽 목록에 <code>arrays-shifted-during-gc</code>처럼 생성기 이름이 보이고, 맨 아래에 구글의 JavaScript 엔진 퍼저인 <span class="term" data-term="Fuzzilli" data-en="Fuzzilli" data-desc="Google Project Zero가 공개한 JavaScript 엔진 퍼저예요. 프로그램을 자체 중간 언어로 변형해 엔진의 버그를 찾아요." data-g="5">Fuzzilli</span>도 함께 썼다고 적혀 있어요.</p>
+<figure>
+  <img src="assets/frame-0847.webp" alt="Our own fuzzers find most of the bugs. 352 generators (arrays-shifted-during-gc, generator-resume-orders 등), 49 million programs in 5 days (callee-reassigned-during-call 등), 아래 Plus Fuzzilli, Google’s fuzzer for JavaScript engines">
+  <figcaption>
+    버그는 대부분 자체 퍼저가 찾았어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=527s" target="_blank" rel="noopener">영상 08:47에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>test262는 JavaScript 표준(ECMAScript)을 제대로 구현했는지 확인하는 공식 적합성 테스트 묶음이에요. TC39(Technical Committee 39)가 관리하고, 엔진들이 같은 테스트로 표준 준수 여부를 재요. Fuzzilli는 Google Project Zero 조직이 공개한 JavaScript 엔진 퍼저예요. 자체 중간 언어(FuzzIL)로 프로그램을 변형해 JavaScript로 바꿔 돌려요. 영상에서는 V8이 쓰는 퍼저라고 소개해요.</p>
+  <p class="cite">출처: <a href="https://github.com/tc39/test262" target="_blank" rel="noopener">tc39/test262</a> · <a href="https://github.com/googleprojectzero/fuzzilli" target="_blank" rel="noopener">googleprojectzero/fuzzilli</a></p>
+</aside>
+<p>그렇게 46일 동안 1,474만 줄을 더하고 1,016만 줄을 지웠어요. 컴파일러 자체는 110만 줄이고, 나머지는 대부분 테스트예요. 다섯 번 다시 쓴 것도 숫자를 키웠어요.</p>
+<figure>
+  <img src="assets/frame-0902.webp" alt="46 days. 초록 +14,742,060, 빨강 −10,160,904 lines of code, 아래 1.1 million lines of compiler. Most of the rest is tests.">
+  <figcaption>
+    지운 줄이 천만 줄이 넘어요. 다섯 번 다시 쓴 흔적이에요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=542s" target="_blank" rel="noopener">영상 09:02에서 보기</a>
+  </figcaption>
+</figure>
+</section>
+
+<section id="s5">
+  <a class="stamp" href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=552s" target="_blank" rel="noopener">09:12</a>
+  <h2>46일 동안 컴파일러 다섯 개</h2>
+<p>이런 규모의 일은 세 가지 모드로 나뉘어요. 슬라이드의 세 그림이 각 모드예요.</p>
+<figure>
+  <img src="assets/frame-0940.webp" alt="Three modes of working. Large structured batches (1 build), Long-running continuous work (Many builds), Keeping track (The same scorecard, every hour)">
+  <figcaption>
+    큰 묶음은 빌드를 한 번만, 연속 작업은 여러 번 해요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=580s" target="_blank" rel="noopener">영상 09:40에서 보기</a>
+  </figcaption>
+</figure>
+<ol class="steps">
+  <li><b>큰 구조적 묶음</b> — 많은 코드를 한 번에 써요. 이때는 빌드를 한 번만 돌려요. 매번 빌드하면 컴파일하고 빌드 에러를 기다리느라 시간을 다 써요.</li>
+  <li><b>오래 도는 연속 작업</b> — 다 쓴 뒤 고치고, 컴파일되게 하고, 테스트를 통과시켜요. 개별 에이전트를 많이 쓰고 빌드도 여러 번 해요.</li>
+  <li><b>추적하기</b> — 매시간 같은 <span class="term" data-term="스코어카드" data-en="Scorecard" data-desc="정해 둔 지표를 같은 행, 같은 순서로 정기적으로 보여 주는 표예요. 숫자가 오르는지 내리는지 바로 보여서 회귀를 일찍 잡아요." data-g="12">스코어카드</span>를 봐요. 다음 섹션에서 다뤄요.</li>
+</ol>
+<p>아래 그래프는 테스트를 뺀 코드 줄 수예요. 빨간 세로선이 처음부터 다시 시작한 지점이고, 숫자 1~5가 컴파일러 버전이에요. 9월 27일에 시작해 11월 2일 무렵 다섯 번째가 시작됐어요.</p>
+<figure>
+  <img src="assets/frame-1010.webp" alt="5 compilers in 46 days. Sep 27부터 Nov 2 이후까지 코드 줄 수 그래프에 1~5 번호와 빨간 세로선, 각주 Lines of code, without tests. Red lines are where we started over.">
+  <figcaption>
+    4번에서 코드가 가장 많이 쌓였고, 5번에서 다시 처음부터 쌓았어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=610s" target="_blank" rel="noopener">영상 10:10에서 보기</a>
+  </figcaption>
+</figure>
+<p>다섯 컴파일러를 한 표로 묶으면 이래요. 각 버전의 슬라이드 숫자와 마지막 정리 슬라이드를 합쳤어요.</p>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>버전</th><th>설계</th><th>결과</th><th>버린 이유</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>바이트코드에서 시작해 타입 추측</td><td>Claude Code 1,036MB(원래 330MB), 타입 덕분에 CPU 2% 감소</td><td>1GB, 타입이 도움 안 됨</td></tr>
+      <tr><td>2</td><td>자체 타입 추론</td><td>—</td><td>하루 만에 틀렸다고 판단</td></tr>
+      <tr><td>3</td><td>타입 체커 사용</td><td>시작 2.2배, 메모리 3.4배</td><td>빠르지만 <span class="term" data-term="슬롭" data-en="Slop" data-desc="AI가 대충 만들어 낸, 겉보기엔 돌아가지만 질이 낮은 결과물을 가리키는 말이에요. 발표자는 단어 검색으로 API 사용 여부를 판단하는 코드를 슬롭이라고 불러요." data-g="11">슬롭</span></td></tr>
+      <tr><td>4</td><td>전체 프로그램 분석</td><td>시작 2.3배, 메모리 4.2배</td><td>컴파일이 느림</td></tr>
+      <tr><td>5</td><td>한 번 훑기</td><td>빌드 79초 → 17초</td><td>지금 쓰는 버전</td></tr>
+    </tbody>
+  </table>
+</div>
+<h3>1~2번: 바이트코드에서 시작했다가</h3>
+<p>첫 번째는 별로였어요. TypeScript를 JavaScript로 바꾸면서 타입을 지우고, 바이트코드에서 타입을 추측해 기계어로 만들었어요. Claude Code가 1,036MB를 썼어요(원래 330MB). 타입을 써서 줄인 CPU는 2%뿐이고, JIT보다 크게 빠르지 않았어요.</p>
+<figure>
+  <img src="assets/frame-1028.webp" alt="Compiler 1: start with bytecode. TypeScript → JavaScript(types removed) → Bytecode → Guess the types → Machine code 흐름, 아래 1,036 MB Claude Code (it was 330 MB), 2% less CPU from using types, It wasn’t much faster than the JIT">
+  <figcaption>
+    타입을 지운 뒤 다시 추측하는 구조라 타입 정보를 거의 못 썼어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=628s" target="_blank" rel="noopener">영상 10:28에서 보기</a>
+  </figcaption>
+</figure>
+<p>JavaScriptCore의 기존 코드를 최대한 재사용한 탓에 그 이상 좋아질 수 없었어요. 발표자가 왜 타입 추론 대신 바이트코드로 하냐고 묻자, Claude는 컴파일러가 원래 거기 있어서지 그게 더 나은 자리라서가 아니라고 답했어요. 이틀 뒤 두 번째 버전(자체 타입 추론)에도 발표자는 이 설계도 틀렸다고 말해요. 아래 메시지가 그 장면이에요.</p>
+<figure>
+  <img src="assets/frame-1104.webp" alt="Claude Code 터미널. Oct 7, 6:10 pm. this design is still wrong imo, bun check exists for you to use it for type inference, not to do a second weaker inference in C++, which is now the 3rd time you’ve tried to implement that in this project.">
+  <figcaption>
+    bun check라는 타입 체커가 이미 있는데 C++로 더 약한 추론을 또 만들었다는 지적이에요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=664s" target="_blank" rel="noopener">영상 11:04에서 보기</a>
+  </figcaption>
+</figure>
+<h3>3번: 빠르지만 슬롭</h3>
+<p>그래서 Bun 안에 TypeScript 타입 체커를 넣고(bun check), Claude에게 이걸 쓰라고 했어요. 시작이 2.2배 빨라지고 메모리를 3.4배 덜 썼어요.</p>
+<figure>
+  <img src="assets/frame-1115.webp" alt="Compiler 3: use the type checker. TypeScript → Type checker(주황) → Typed IR → Machine code, 아래 2.2x faster startup, 3.4x less memory, Claude Code, compared to the JIT">
+  <figcaption>
+    숫자는 좋았어요. 문제는 코드 안쪽이었어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=675s" target="_blank" rel="noopener">영상 11:15에서 보기</a>
+  </figcaption>
+</figure>
+<p>그런데 코드가 슬롭이었어요. 프로그램이 <code>Bun.Archive</code>를 쓰는지 판단하려고, 프로그램의 모든 속성 이름을 텍스트 파일에 찍은 다음 Archive라는 단어를 찾았어요. 그러면 archive라는 속성에 접근하는 객체만 있어도 Bun.archive API(Application Programming Interface)를 쓴다고 가정해요. 발표자는 이건 내보낼 수 없다고 했어요.</p>
+<figure>
+  <img src="assets/frame-1145.webp" alt="Does this program use Bun.Archive? --trim removes the parts of Bun you don’t use. Rust 코드 split(facts, b“\n”).any(|line| line.strip_prefix(b“program-property ”) == Some(condition.name)), 아래 Print every property name in the program to a text file, Search it for the word Archive">
+  <figcaption>
+    쓰지 않는 기능을 잘라 내는 --trim 기능이 단어 검색에 기대고 있었어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=705s" target="_blank" rel="noopener">영상 11:45에서 보기</a>
+  </figcaption>
+</figure>
+<p>설계 문서도 문제였어요. 큰 계획을 세우게 하면 Claude는 마크다운 문서를 끝없이 써요. 몇 개가 되겠냐고 묻자 계획대로면 약 7,600개라는 답이 돌아왔어요.</p>
+<figure>
+  <img src="assets/frame-1210.webp" alt="Claude Code 터미널. Oct 18, 9:53 pm. How many like markdown files is this going to be? → About 7,600 if I stick to the plan I gave you, which is too many. → What the hell are you doing? → 1500 markdown files is insane slop">
+  <figcaption>
+    1,500개도 누가 읽을 수 없는 양이에요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=730s" target="_blank" rel="noopener">영상 12:10에서 보기</a>
+  </figcaption>
+</figure>
+<h3>하룻밤에 쓴 40만 줄, 그리고 4번의 느린 빌드</h3>
+<p>발표자는 이 슬라이드를 세 번째 컴파일러 때 이야기라고 해요. 빨리 뽑아내려고 하룻밤에 컴파일러를 썼어요. 먼저 설계 문서를 쓰고 검토한 다음, 에이전트 140개가 파일 하나씩 맡아 동시에 썼어요. 적대적 검토까지 거쳐 40만 줄이 나왔어요. 다음 날에는 Bun이 빌드되고, <code>console.log(1 + 2)</code>가 3을 출력하고, Claude Code가 돌아가게 만들었어요.</p>
+<figure>
+  <img src="assets/frame-1240.webp" alt="Writing a compiler in one night. 1. Design and write all the code: Design docs → Review the design docs → 140 agents, 1 file each → Adversarial review, 400,000 lines of code. 2. Get it to build and run: Bun builds → console.log(1 + 2) prints 3 → Claude Code runs">
+  <figcaption>
+    밤(달)에 다 쓰고, 낮(해)에 돌아가게 만드는 두 단계예요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=760s" target="_blank" rel="noopener">영상 12:40에서 보기</a>
+  </figcaption>
+</figure>
+<p>네 번째(전체 프로그램 분석)는 코드가 슬롭이 아니었고, 시작 2.3배, 메모리 4.2배로 성능도 비슷했어요.</p>
+<figure>
+  <img src="assets/frame-1258.webp" alt="Compiler 4: analyze the whole program. Type check → Flow analysis(반복) → 60 passes(반복) → B3 → Machine code, 아래 2.3x faster startup, 4.2x less memory">
+  <figcaption>
+    흐름 분석과 60개 패스를 반복하는 구조라 컴파일 시간이 길어졌어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=778s" target="_blank" rel="noopener">영상 12:58에서 보기</a>
+  </figcaption>
+</figure>
+<p>문제는 컴파일 시간이었어요. Claude Code 공개 빌드 시간이 10월 19일 283초에서 10월 25일 33초까지 줄었다가, 10월 31일 54초, 11월 1일 55초로 다시 늘었어요. JavaScript 개발자는 컴파일 시간을 기대하지 않아요. Claude Code는 큰 코드베이스라 50초쯤 걸려도, 다른 프로젝트도 몇 초씩 기다려야 한다는 뜻이에요.</p>
+<figure>
+  <img src="assets/frame-1320.webp" alt="Then compiling got slower again 막대 그래프. Oct 19 283 s, Oct 21 105 s, Oct 22 46 s, Oct 25 33 s, Oct 31 54 s(빨강), Nov 1 55 s(빨강), 각주 Claude Code’s public build.">
+  <figcaption>
+    빨간 두 막대가 다시 늘어난 빌드 시간이에요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=800s" target="_blank" rel="noopener">영상 13:20에서 보기</a>
+  </figcaption>
+</figure>
+<p>예전 버전은 20초쯤이었어요. 발표자는 컴파일러 패스를 부풀려서 고치지 말고 코드와 작업을 지워서 고치자고 해요. Claude는 빌드가 느려질 때 실패하는 테스트가 없어서 그냥 두었다고 답해요.</p>
+<figure>
+  <img src="assets/frame-1345.webp" alt="Claude Code 터미널. Nov 1, 4:30 pm. omfg this used to take 20s → We’re not going to fix this by sizing up compiler passes. We’re going to fix this by deleting code and deleting work. → I let it happen: nothing ever failed when the build got slower.">
+  <figcaption>
+    빌드 시간을 재는 테스트가 없으니 아무것도 실패하지 않았어요. 측정하지 않는 건 나빠져요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=825s" target="_blank" rel="noopener">영상 13:45에서 보기</a>
+  </figcaption>
+</figure>
+<p>다시 쓴 코드가 오히려 더 커지자, 발표자는 설계가 정말 다른 건지 그냥 코드만 잔뜩 쓴 건지 물어요. 말로는 왜 90만 줄이나 되냐고, 훨씬 작아야 한다고 덧붙여요.</p>
+<figure>
+  <img src="assets/frame-1409.webp" alt="Claude Code 터미널. Nov 2, 1:43 am. Wait, so you did a rewrite and you made it bigger. → is the design actually any different, or did we just like write a crap ton of code for no reason?">
+  <figcaption>
+    Claude가 스스로 측정한 결과를 믿고 넘어가기 쉬워서 사람이 다시 따져 물어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=849s" target="_blank" rel="noopener">영상 14:09에서 보기</a>
+  </figcaption>
+</figure>
+<h3>5번: 한 번만 훑기</h3>
+<p>다섯 번째는 구조를 바꿨어요. 전에는 더 바뀌는 게 없을 때까지 흐름 분석을 반복했어요(Parse → Type check → Flow → Optimize → Codegen). 이제는 Scan → Link → Walk → Codegen으로 모든 걸 한 번만 방문해요. 내부 빌드가 79초에서 17초로 줄었어요.</p>
+<figure>
+  <img src="assets/frame-1425.webp" alt="Compiler 5: look at everything once. Before: run flow analysis until nothing changes (Parse, Type check, Flow 반복, Optimize, Codegen), After: visit everything once (Scan, Link, Walk, Codegen), 막대 79 s 대 17 s, 각주 Claude Code’s internal build. 16 cores, no cache.">
+  <figcaption>
+    반복을 없앤 게 빌드 시간을 4분의 1 아래로 줄였어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=865s" target="_blank" rel="noopener">영상 14:25에서 보기</a>
+  </figcaption>
+</figure>
+<p>마지막 정리 슬라이드는 다섯 설계를 왜 지웠는지 한 줄씩 적어요. 다섯 번째만 초록으로 남아 있어요. 여섯 번째가 나올 수도 있지만, 지금 것은 충분히 내보낼 만하고 내보낼 때가 됐다고 해요.</p>
+<figure>
+  <img src="assets/frame-1442.webp" alt="Why we deleted them 표. 1 Bytecode: 1 GB, and types didn’t help. 2 Our own type inference: Wrong in a day. 3 The type checker: Fast, but slop. 4 Whole-program analysis: Slow to compile. 5 One walk: Still here">
+  <figcaption>
+    테스트는 다 통과했는데도 버린 버전이 셋이에요. 테스트는 나쁜 설계를 못 잡아요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=882s" target="_blank" rel="noopener">영상 14:42에서 보기</a>
+  </figcaption>
+</figure>
+<h3>아이디어 시도</h3>
+<p>많은 부분이 'Claude, 이 아이디어 해 보고 어떻게 되는지 봐'였어요. 효과가 있던 아이디어가 551개, 도움이 안 된 게 1,364개, 만들기도 전에 기각된 게 3,277개예요.</p>
+<figure>
+  <img src="assets/frame-1505.webp" alt="Trying lots of ideas. 점 격자에 주황 551 worked, 회청 1,364 didn’t help, 연회색 3,277 rejected before we built them">
+  <figcaption>
+    기각된 회색 덩어리가 가장 커요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=905s" target="_blank" rel="noopener">영상 15:05에서 보기</a>
+  </figcaption>
+</figure>
+<p>발표자는 이 부분이 아직 옳지 않다고 봐요. Claude는 아이디어의 효과를 미리 재 보고 스스로 포기하는데, 효과를 잘못 재고 자신을 설득하기가 아주 쉽대요. 기각된 것들은 다시 시도해 볼 필요가 있다고 해요.</p>
+</section>
+
+<section id="s6">
+  <a class="stamp" href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=921s" target="_blank" rel="noopener">15:21</a>
+  <h2>서브에이전트와 매시간 스코어카드</h2>
+<p>일하는 도구도 바뀌었어요. Bun을 Rust로 옮길 때는 Claude Code의 <span class="term" data-term="동적 워크플로" data-en="Dynamic workflows" data-desc="단계마다 새 에이전트를 띄워 조사, 계획, 작성, 검토를 이어 가는 Claude Code의 작업 방식이에요. 발표자는 Bun Rust 재작성 때 이걸 많이 썼어요." data-g="8">동적 워크플로</span>에 많이 기댔어요. 조사 → 계획 → 작성 → 검토 → 벤치마크 단계마다 새 에이전트를 띄우는 방식이에요. 지금은 대부분 아주 오래 사는 <span class="term" data-term="서브에이전트" data-en="Subagent" data-desc="메인 에이전트가 따로 띄워 일을 맡기는 에이전트예요. 이 발표에서는 아이디어 하나를 며칠씩 맡아 관련 코드를 컨텍스트에 계속 들고 있어요." data-g="7">서브에이전트</span>를 써요. 아래 줄무늬 하나가 에이전트 하나이고, 아이디어 하나를 며칠씩 붙잡아요.</p>
+<figure>
+  <img src="assets/frame-1530.webp" alt="Dynamic workflows (Opus 4.5 to 4.8): Research → Plan → Write → Review → Benchmark, A new agent for every step. 아래 Subagents (Opus 5.5, Fable 5.2): 여러 줄의 긴 점선, One agent per idea, for days">
+  <figcaption>
+    모델 세대가 바뀌면서 단계별 에이전트에서 아이디어별 장수 에이전트로 옮겨 갔어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=930s" target="_blank" rel="noopener">영상 15:30에서 보기</a>
+  </figcaption>
+</figure>
+<p>서브에이전트는 관련 코드를 컨텍스트 윈도에 계속 들고 있어서 덜 낭비하고, 그냥 계속 일할 수 있어요. 예외는 처음에 코드를 한꺼번에 쓰는 단계뿐이에요.</p>
+<h3>속성 접근을 컴파일하는 방식</h3>
+<p>컴파일러 내부도 잠깐 보여 줘요. <code>a.x * b.x + a.y * b.y</code> 같은 속성 접근을 세 가지로 나눠요. 타입이 같다고(<span class="term" data-term="모노모픽" data-en="Monomorphic" data-desc="한 코드 지점에 늘 같은 모양(타입)의 값만 들어오는 상태예요. 이게 증명되면 속성 접근을 확인 없이 바로 읽기로 바꿀 수 있어요." data-g="9">모노모픽</span>) 증명되면 바로 load 한 번이고, 일부 호출이 null을 넘기면 check 후 load, <code>JSON.parse</code>에서 온 값처럼 모르면 이름으로 찾아요. 오른쪽 숫자는 TypeScript 6 안에서 각 경우가 나온 횟수예요.</p>
+<figure>
+  <img src="assets/frame-1620.webp" alt="Compiling a property access. function dot(a: Vec, b: Vec) { return a.x * b.x + a.y * b.y } 아래 Known type (Every caller passes a Vec) load 12,160, Maybe (Some callers pass null) check load 10,568, Unknown type (It came from JSON.parse) look up by name 33,554, In TypeScript 6">
+  <figcaption>
+    이름으로 찾는 경우가 가장 많아요. 그만큼 매번 확인하는 비용이 남아 있어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=980s" target="_blank" rel="noopener">영상 16:20에서 보기</a>
+  </figcaption>
+</figure>
+<p>증명할 수 없으면 매번 확인해야 해요. <span class="term" data-term="인라인 캐싱" data-en="Inline caching" data-desc="속성을 이름으로 찾은 결과를 그 코드 지점에 기억해 두고 다음에 재사용하는 최적화예요. 타입을 모를 때 비용을 줄여 줘요." data-g="10">인라인 캐싱</span>은 조금 있지만 많지는 않대요.</p>
+<h3>매시간 같은 스코어카드</h3>
+<p>이 정도 규모면 무슨 일이 벌어지는지 따라가기 어려워요. 그래서 Claude Code에 <code>/loop 1h</code>로 매시간 Slack에 업데이트를 올리게 했어요.</p>
+<figure>
+  <img src="assets/frame-1640.webp" alt="Claude Code 터미널. Keeping track 태그, Nov 2, 12:45 pm. let’s setup a /loop 1h to post an hourly update to slack, 아래 Looping…">
+  <figcaption>
+    한 줄짜리 요청으로 매시간 보고가 돌아가요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1000s" target="_blank" rel="noopener">영상 16:40에서 보기</a>
+  </figcaption>
+</figure>
+<p>스코어카드는 매시간 같은 행, 같은 순서예요. Slack에서는 이전 시간과 지금을 나란히 보여 줘서 숫자가 오르내리는 게 바로 보였대요. 발표용 슬라이드는 비교 대상을 JIT로 바꿨어요.</p>
+<figure>
+  <img src="assets/frame-1700.webp" alt="The scorecard. Same rows, same order, every hour. bun compile 대 JIT: Claude Code startup 194 ms / 430 ms, Claude Code CPU time 633 ms / 1,815 ms, Claude Code memory 36 MB / 158 MB, OpenClaw startup 2.75 s / 6.66 s, OpenCode first frame 434 ms / 649 ms, TypeScript 4.2 s / 14.5 s">
+  <figcaption>
+    Claude Code뿐 아니라 OpenClaw, OpenCode, TypeScript까지 다른 앱도 함께 재요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1020s" target="_blank" rel="noopener">영상 17:00에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Claude Code 공식 문서에서 <code>/loop [interval] [prompt]</code>는 세션이 열려 있는 동안 프롬프트를 반복 실행하는 명령이에요. 간격을 빼면 Claude가 알아서 간격을 정해요. 문서의 예시는 <code>/loop 5m check if the deploy finished</code>예요.</p>
+  <p class="cite">출처: <a href="https://code.claude.com/docs/en/commands" target="_blank" rel="noopener">Claude Code Docs — Commands</a></p>
+</aside>
+<h3>무엇으로 믿나요</h3>
+<p>믿는 근거는 다섯 가지예요. 중요한 건 이 테스트가 대부분 지어낸 게 아니라 프로젝트보다 먼저 있었다는 점이에요. 에이전트가 손댔을 수 없어요.</p>
+<figure>
+  <img src="assets/frame-1730.webp" alt="How do you trust it? 1 Existing tests (Claude Code, WebKit, Bun, Node.js), 2 test262 (53,578 tests), 3 Fuzzilli (With TypeScript types), 4 Our own fuzzers (352 generators), 5 Benchmarks (JetStream, HTTP servers, TypeScript)">
+  <figcaption>
+    3번 Fuzzilli는 TypeScript 타입까지 다루게 확장했어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1050s" target="_blank" rel="noopener">영상 17:30에서 보기</a>
+  </figcaption>
+</figure>
+<p>Bun에서는 원래 Fuzzilli를 쓰고 있었고, 이번에 TypeScript 타입까지 시험하도록 넓혔어요. 발표자가 Fuzzilli를 돌렸냐고 묻는 메시지가 화면에 나와요.</p>
+<figure>
+  <img src="assets/frame-1736.webp" alt="Claude Code 터미널. Nov 5, 2:54 am. 큰 글씨로 Did you run Fuzilli, 아래 Fuzzing…">
+  <figcaption>
+    사람은 짧게 묻고, 에이전트가 퍼징을 돌려요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1056s" target="_blank" rel="noopener">영상 17:36에서 보기</a>
+  </figcaption>
+</figure>
+<p>그리고 테스트가 정말 뭔가를 잡는지도 확인해야 해요. 버그를 찾고 있다고 스스로 속기 쉽기 때문이에요. 컴파일러가 틀리게 처리하는 프로그램 31개를 일부러 넣어 봤어요. 테스트 러너가 들어간 실행 파일로는 12개를, 단독으로는 27개를 찾았어요.</p>
+<figure>
+  <img src="assets/frame-1755.webp" alt="Does the fuzzer find bugs? We gave it 31 programs that the compiler gets wrong. With a test runner in the executable found 12, By itself found 27, 아래 The compiler does fewer optimizations when there’s more code">
+  <figcaption>
+    코드가 많으면 컴파일러가 최적화를 덜 해서 버그가 숨어요. 테스트를 테스트해야 하는 이유예요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1075s" target="_blank" rel="noopener">영상 17:55에서 보기</a>
+  </figcaption>
+</figure>
+<h3>숫자와 한계</h3>
+<p>대부분의 프로젝트에서 AOT가 JIT보다 빨라요. 명령줄 도구는 최대 2배쯤 빨라요. 표에서 Prettier 파일 하나는 Node.js보다 6.1배, Bun JIT보다 2.6배 빨라요. 맨 아래 UglifyJS만 빨간 글씨로 느려요.</p>
+<figure>
+  <img src="assets/frame-1820.webp" alt="Command-line tools are up to 2x faster 표. than Node.js / than Bun’s JIT: Prettier 1 file 6.1x / 2.6x faster, marked 4.5x / 1.3x, Terser 2.0x / 1.5x, js-beautify 1.9x / 1.2x, Tailwind 1.9x / 1.4x, Rollup 1.6x / 1.3x, Prettier 64 files 1.3x / 1.1x, UglifyJS 2.5x slower / 2.8x slower">
+  <figcaption>
+    UglifyJS는 Node.js보다 2.5배, Bun JIT보다 2.8배 느려요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1100s" target="_blank" rel="noopener">영상 18:20에서 보기</a>
+  </figcaption>
+</figure>
+<p>UglifyJS가 느린 건 인터프리터를 많이 써야 하기 때문이에요. eval이나 new Function을 많이 쓰면 빨라지지 않아요. 대부분의 앱은 그렇지 않아서, 한 줄로 앱을 빠르게 만드는 데 가장 가깝지만 항상 그런 건 아니에요.</p>
+<figure>
+  <img src="assets/frame-1908.webp" alt="Limitations. eval and new Function: Slower, Object.prototype: Can’t be modified">
+  <figcaption>
+    한계는 두 개예요. 동적 코드는 느리고, Object.prototype은 고칠 수 없어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1148s" target="_blank" rel="noopener">영상 19:08에서 보기</a>
+  </figcaption>
+</figure>
+<p>Object.prototype은 드문 경우예요. JavaScript 앱에는 프로토타입 오염이라는 보안 취약점이 많은데, 보통 Object.prototype에 속성을 붙이는 식으로 일어나요. 컴파일러는 이걸 아예 막아요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Bun의 AOT 공식 문서는 이 기능을 아직 실험 단계라고 적어요. <code>bun compile ./server.ts</code>는 <code>bun build --compile --aot</code>의 줄임이고, <code>--no-aot</code>를 주면 JIT 기반 실행 파일이 돼요. 내장 객체는 읽기 전용이라 <code>Array.prototype.push</code>에 대입하면 TypeError가 나고, <code>new Function</code>으로 만든 코드는 인터프리터로 돌아요. 빌드가 느리고 캐시가 없다는 점, 현재 플랫폼용으로만 빌드된다는 점도 적혀 있어요.</p>
+  <p class="cite">출처: <a href="https://bun.com/docs/compiler/aot" target="_blank" rel="noopener">Bun Docs — Ahead-of-time compilation</a></p>
+</aside>
+</section>
+
+<section id="s7">
+  <a class="stamp" href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1146s" target="_blank" rel="noopener">19:06</a>
+  <h2>하루 종일 하는 일과 교훈</h2>
+<p>그럼 이런 프로젝트에서 사람은 하루 종일 뭘 할까요. 46일 동안 보낸 메시지가 약 5,500개인데, 가장 많이 보낸 말은 continue(34배)와 hows(32배)예요. 그다음이 commit, sounds good이고, 노트북이 꺼져서 보낸 'laptop died please resume'도 있어요.</p>
+<figure>
+  <img src="assets/frame-1925.webp" alt="What do I actually do all day? continue 34x, hows 32x, commit 9x, sounds good 9x, laptop died please resume 3x, 아래 About 5,500 messages in 46 days">
+  <figcaption>
+    대부분은 이어 가라는 말과 진행 상황을 묻는 말이에요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1165s" target="_blank" rel="noopener">영상 19:25에서 보기</a>
+  </figcaption>
+</figure>
+<p>더 구체적으로는 감시하고 방향을 잡는 일이에요. 왜 이렇게 하냐고, 이렇게 하면 안 되냐고 유도 질문을 던져요. 슬라이드의 질문 세 개가 각각 컴파일러 하나씩을 바꿨어요. 아래 한 줄이 이유예요. Claude는 그게 있어야 하는지 묻지 않아요.</p>
+<figure>
+  <img src="assets/frame-1947.webp" alt="What do I actually do all day? Monitor, and stay on track. Why are we doing this through bytecode → Compiler 2, Couldn’t we just use the macro assembler → Compiler 5, why are we measuring → Compiler 5, rewritten. 아래 Claude doesn’t ask if it should exist">
+  <figcaption>
+    질문 하나가 컴파일러 하나를 새로 쓰게 했어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1187s" target="_blank" rel="noopener">영상 19:47에서 보기</a>
+  </figcaption>
+</figure>
+<p>발표자는 왜 이렇게 오래 걸리냐, 더 빨리 할 수 없냐는 말도 자주 해요. Claude가 스스로 규칙을 지어내기 때문이에요. 또 자기가 할 수 있는 것을 과소평가해요. 그래서 더 열심히 해 보라고 밀어주는 메시지를 보내요.</p>
+<figure>
+  <img src="assets/frame-2014.webp" alt="Claude Code 터미널. Nov 10, 9:11 pm. I don’t think you’re being nearly ambitious enough. I think every single one of those, except for the Mobex startup and JS DOM D3 startup ones, are trivially winnable, and you just simply haven’t tried hard enough or tried enough things. I think you’re not believing in yourself enough, Claude. 아래 Believing… (12h)">
+  <figcaption>
+    이 메시지 뒤에 Claude가 12시간 동안 일했어요(Believing… 12h).
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1214s" target="_blank" rel="noopener">영상 20:14에서 보기</a>
+  </figcaption>
+</figure>
+<p>결과는 JetStream 3에서 JIT보다 1.6배 빨라요. 점수는 bun compile 446, Bun JIT 279, Node.js 203이에요. 막대 하나가 벤치마크 하나이고, 62개 중 52개에서 더 빨라요. 오른쪽 끝 회색 막대들이 아직 JIT보다 느린 벤치마크예요.</p>
+<figure>
+  <img src="assets/frame-2033.webp" alt="1.6x faster than the JIT on JetStream 3. 446 bun compile, 279 Bun’s JIT, 203 Node.js. 벤치마크별 막대 그래프, Each bar is a benchmark. 52 of 62 are faster. 각주 62 of 77 tests, The others are 12 WebAssembly, 2 workers, and 1 that modifies Object.prototype.">
+  <figcaption>
+    77개 중 WebAssembly 12개, 워커 2개, Object.prototype을 고치는 1개를 뺀 62개로 쟀어요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1233s" target="_blank" rel="noopener">영상 20:33에서 보기</a>
+  </figcaption>
+</figure>
+<p>말로는 JavaScriptCore의 JIT와 Node.js의 V8 JIT를 대부분 이긴다고 해요. 그 모든 과정에서 Claude Code가 bun compile을 짜고, bun compile로 컴파일한 Claude Code를 다시 썼어요.</p>
+<figure>
+  <img src="assets/frame-2050.webp" alt="Claude Code is building the compiler that builds Claude Code. Claude Code → writes → bun compile, bun compile → compiles → Claude Code 순환 그림">
+  <figcaption>
+    도구가 자기 자신을 만드는 도구를 만드는 고리예요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1250s" target="_blank" rel="noopener">영상 20:50에서 보기</a>
+  </figcaption>
+</figure>
+<h3>큰 프로젝트에서 얻은 교훈</h3>
+<p>마지막 슬라이드는 여섯 줄이에요.</p>
+<figure>
+  <img src="assets/frame-2125.webp" alt="Large, open-ended projects with Claude. Design for testability first, Test your tests, What you don’t measure regresses, Tests don’t catch bad design, Rewrite instead of refactor, Be ambitious">
+  <figcaption>
+    앞에서 본 장면 하나하나가 이 여섯 줄로 모여요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1285s" target="_blank" rel="noopener">영상 21:25에서 보기</a>
+  </figcaption>
+</figure>
+<ul class="checklist">
+  <li><b>처음부터 테스트할 수 있게 설계하기</b> — Claude와 큰 프로젝트를 할 때 가장 중요해요.</li>
+  <li><b>테스트를 테스트하기</b> — 테스트가 정말 뭔가를 잡는지 확인해요.</li>
+  <li><b>측정하지 않는 건 나빠져요</b> — 계속 다시 재지 않으면 놓치기 쉬워요. 빌드 시간이 그랬어요.</li>
+  <li><b>테스트는 나쁜 설계를 못 잡아요</b> — 3번 컴파일러는 테스트를 통과해도 슬롭이었어요.</li>
+  <li><b>리팩터링보다 다시 쓰기</b> — 아직 출시 전인 큰 프로젝트는 다시 쓰는 게 더 쉬워요.</li>
+  <li><b>야심 차게</b> — 그러지 않으면 모델은 10% 대신 0.1% 개선을 내요.</li>
+</ul>
+<blockquote>
+  <p>if you don't act ambitiously, then the models will like start having like 0.1% improvements instead of like 10% improvements.</p>
+  <p>야심 차게 하지 않으면 모델은 10% 대신 0.1% 개선을 내기 시작해요.</p>
+  <cite>— 영상 21:22</cite>
+</blockquote>
+<p>Bun이 설치돼 있다면 지금 써 볼 수 있어요. 슬라이드에는 <code>bun upgrade --canary</code> 다음 <code>bun compile app.ts</code>를 실행하라고 적혀 있고, Bun 1.5에 들어간다고 해요.</p>
+<figure>
+  <img src="assets/frame-2208.webp" alt="You don’t have to rewrite it in Rust. $ bun upgrade --canary, $ bun compile app.ts, 아래 Ships in Bun 1.5">
+  <figcaption>
+    Rust로 다시 쓰지 않아도 된다는 게 마지막 메시지예요.
+    <a href="https://www.youtube.com/watch?v=TvsF67C2F54&amp;t=1328s" target="_blank" rel="noopener">영상 22:08에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Bun 1.5에 들어간다는 건 발표 슬라이드의 내용이에요. Bun 공식 AOT 문서와 설명 페이지는 이 기능을 실험 단계라고만 적고, 어느 릴리스에 들어가는지는 밝히지 않아요.</p>
+  <p class="cite">출처: <a href="https://bun.com/docs/compiler/aot" target="_blank" rel="noopener">Bun Docs — Ahead-of-time compilation</a> · <a href="https://bun.com/bun-aot-how" target="_blank" rel="noopener">How Bun’s ahead-of-time compiler works</a></p>
+</aside>
+</section>
+
+<section id="corrections">
+  <h2>자막 표기 바로잡기</h2>
+<aside class="note">
+  <span class="tag">자막 관련 참고</span>
+  <p>자동생성 자막이라 이름과 용어가 잘못 받아적힌 곳이 있어요. 슬라이드를 기준으로 이렇게 바로잡았어요.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>자막 표기</th><th>실제</th><th>메모</th></tr></thead>
+    <tbody>
+      <tr><td>Jared</td><td>Jarred Sumner</td><td>발표자 이름, 슬라이드 표기</td></tr>
+      <tr><td>Cloud code / Cloud Code</td><td>Claude Code</td><td></td></tr>
+      <tr><td>test 262</td><td>test262</td><td></td></tr>
+      <tr><td>Cloudflare Codes tests</td><td>Claude Code의 테스트 (추정)</td><td>같은 장면 슬라이드에 Claude Code 560,000 tests</td></tr>
+      <tr><td>V8 Zilly</td><td>Fuzzilli</td><td>슬라이드: Fuzzilli, Google’s fuzzer for JavaScript engines</td></tr>
+      <tr><td>Bun Check</td><td>bun check</td><td>Bun에 넣은 타입 체커, 터미널 화면 표기</td></tr>
+      <tr><td>the code was not slow</td><td>the code was not slop (추정)</td><td>4번 컴파일러 설명, 앞뒤 문맥</td></tr>
+      <tr><td>turn out code generators</td><td>churn out code generators (추정)</td><td></td></tr>
+    </tbody>
+  </table></div>
+</aside>
+</section>
+</main>
+
+<div class="tail" id="glossary">
+  <h2>이 글에 나온 용어</h2>
+  <input class="g-filter" type="search" placeholder="용어 찾기" aria-label="용어 찾기">
+  <dl class="glossary">
+    <div class="g" id="g-8"><dt>동적 워크플로<span class="en">Dynamic workflows</span></dt><dd>단계마다 새 에이전트를 띄워 조사, 계획, 작성, 검토를 이어 가는 Claude Code의 작업 방식이에요. 발표자는 Bun Rust 재작성 때 이걸 많이 썼어요.</dd></div>
+    <div class="g" id="g-9"><dt>모노모픽<span class="en">Monomorphic</span></dt><dd>한 코드 지점에 늘 같은 모양(타입)의 값만 들어오는 상태예요. 이게 증명되면 속성 접근을 확인 없이 바로 읽기로 바꿀 수 있어요.</dd></div>
+    <div class="g" id="g-7"><dt>서브에이전트<span class="en">Subagent</span></dt><dd>메인 에이전트가 따로 띄워 일을 맡기는 에이전트예요. 이 발표에서는 아이디어 하나를 며칠씩 맡아 관련 코드를 컨텍스트에 계속 들고 있어요.</dd></div>
+    <div class="g" id="g-12"><dt>스코어카드<span class="en">Scorecard</span></dt><dd>정해 둔 지표를 같은 행, 같은 순서로 정기적으로 보여 주는 표예요. 숫자가 오르는지 내리는지 바로 보여서 회귀를 일찍 잡아요.</dd></div>
+    <div class="g" id="g-11"><dt>슬롭<span class="en">Slop</span></dt><dd>AI가 대충 만들어 낸, 겉보기엔 돌아가지만 질이 낮은 결과물을 가리키는 말이에요. 발표자는 단어 검색으로 API 사용 여부를 판단하는 코드를 슬롭이라고 불러요.</dd></div>
+    <div class="g" id="g-10"><dt>인라인 캐싱<span class="en">Inline caching</span></dt><dd>속성을 이름으로 찾은 결과를 그 코드 지점에 기억해 두고 다음에 재사용하는 최적화예요. 타입을 모를 때 비용을 줄여 줘요.</dd></div>
+    <div class="g" id="g-4"><dt>퍼징<span class="en">Fuzzing</span></dt><dd>자동으로 만든 입력이나 프로그램을 대량으로 넣어 버그를 찾는 테스트 방법이에요. 여기서는 생성기가 만든 프로그램을 JIT와 AOT로 돌려 결과를 비교해요.</dd></div>
+    <div class="g" id="g-6"><dt>프로토타입 오염<span class="en">Prototype pollution</span></dt><dd>공격자가 Object.prototype 같은 공용 프로토타입에 속성을 넣거나 바꾸는 취약점이에요. 모든 객체가 그 속성을 물려받아 권한 우회 같은 문제가 생겨요.</dd></div>
+    <div class="g"><dt>AOT</dt><dd>Ahead-Of-Time</dd></div>
+    <div class="g" id="g-1"><dt>AOT 컴파일러<span class="en">Ahead-of-time compiler</span></dt><dd>프로그램을 실행하기 전에 기계어로 미리 컴파일해 두는 컴파일러예요. 실행할 때마다 컴파일하는 비용이 사라져서 시작이 빨라지고 메모리를 덜 써요.</dd></div>
+    <div class="g"><dt>API</dt><dd>Application Programming Interface</dd></div>
+    <div class="g"><dt>CI</dt><dd>Continuous Integration</dd></div>
+    <div class="g"><dt>CPU</dt><dd>Central Processing Unit</dd></div>
+    <div class="g" id="g-5"><dt>Fuzzilli<span class="en">Fuzzilli</span></dt><dd>Google Project Zero가 공개한 JavaScript 엔진 퍼저예요. 프로그램을 자체 중간 언어로 변형해 엔진의 버그를 찾아요.</dd></div>
+    <div class="g" id="g-2"><dt>JavaScriptCore<span class="en">JavaScriptCore</span></dt><dd>WebKit(사파리)의 JavaScript 엔진이에요. Bun이 내부에서 이 엔진을 써서, 이번 작업은 엔진 코드까지 고쳤어요.</dd></div>
+    <div class="g"><dt>JIT</dt><dd>Just-In-Time</dd></div>
+    <div class="g"><dt>PR</dt><dd>Pull Request</dd></div>
+    <div class="g"><dt>TC39</dt><dd>Technical Committee 39</dd></div>
+    <div class="g" id="g-3"><dt>test262<span class="en">Test262</span></dt><dd>JavaScript 표준(ECMAScript)을 제대로 구현했는지 확인하는 공식 적합성 테스트 묶음이에요. 엔진끼리 같은 잣대로 비교할 수 있어요.</dd></div>
+  </dl>
+</div>
+
+<div class="tail" id="sources">
+  <h2>참고한 곳</h2>
+  <ol>
+    <li id="src-1"><a href="https://www.youtube.com/watch?v=TvsF67C2F54" target="_blank" rel="noopener">원본 영상 — AI Engineer</a></li>
+    <li id="src-2"><a href="https://bun.com/blog/bun-in-rust" target="_blank" rel="noopener">Bun 블로그 — Rewriting Bun in Rust</a></li>
+    <li id="src-3"><a href="https://bun.com/bun-aot-how" target="_blank" rel="noopener">Bun — How Bun’s ahead-of-time compiler works</a></li>
+    <li id="src-4"><a href="https://bun.com/docs/compiler/aot" target="_blank" rel="noopener">Bun Docs — Ahead-of-time compilation</a></li>
+    <li id="src-5"><a href="https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/" target="_blank" rel="noopener">TypeScript 블로그 — Announcing TypeScript 7.0</a></li>
+    <li id="src-6"><a href="https://github.com/tc39/test262" target="_blank" rel="noopener">tc39/test262 (GitHub)</a></li>
+    <li id="src-7"><a href="https://github.com/googleprojectzero/fuzzilli" target="_blank" rel="noopener">googleprojectzero/fuzzilli (GitHub)</a></li>
+    <li id="src-8"><a href="https://code.claude.com/docs/en/commands" target="_blank" rel="noopener">Claude Code Docs — Commands</a></li>
+  </ol>
+</div>
+
+<footer>2026년 12월 1일에 이 영상을 보고 정리했어요. 원본은 AI Engineer 채널에 있어요. 그림은 모두 발표 슬라이드 캡처예요.</footer>
+
+</div>
+
+<div id="tip" role="dialog" aria-live="polite"></div>
+<button type="button" id="jump-back" hidden>↩ 읽던 곳으로</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script type="module">
+  // Mermaid 다이어그램: 라이트/다크 테마를 시스템 설정에 맞춘다. 오프라인이면 소스가 그대로 보인다.
+  if (document.querySelector('pre.mermaid')) {
+    try {
+      const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+      await mermaid.run({ querySelector: 'pre.mermaid' });
+    } catch (e) { console.warn('mermaid unavailable', e); }
+  }
+</script>
+<script>
+(function () {
+  // ── 코드 하이라이트 ─────────────────────────────────
+  if (window.hljs) document.querySelectorAll('pre code[class^="language-"]').forEach(function (b) { hljs.highlightElement(b); });
+
+  // ── 용어 팝업 ───────────────────────────────────────
+  // 탭·클릭하면 카드가 고정되고, 바깥을 누르거나 Esc 로 닫혀요.
+  // 마우스는 올리기만 해도 미리 보여요(터치에서 생기는 가짜 hover 는 무시해요).
+  var tip = document.getElementById('tip');
+  var open = null, pinned = false, hideTimer = null;
+
+  function place(el) {
+    var r = el.getBoundingClientRect();
+    tip.style.left = '0px'; tip.style.top = '0px';
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), vw - tw - 12);
+    var top = r.bottom + 8;
+    if (top + th > vh - 12) top = Math.max(12, r.top - th - 8);
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function show(el) {
+    clearTimeout(hideTimer);
+    var desc = el.getAttribute('data-desc');
+    if (!desc) return;
+    if (open && open !== el) open.classList.remove('open');
+    tip.innerHTML = '';
+    var tt = document.createElement('span'); tt.className = 'tt';
+    tt.textContent = el.getAttribute('data-term') || el.textContent; tip.appendChild(tt);
+    var en = el.getAttribute('data-en');
+    if (en) { var te = document.createElement('span'); te.className = 'te'; te.textContent = en; tip.appendChild(te); }
+    tip.appendChild(document.createTextNode(desc));
+    var g = el.getAttribute('data-g');
+    if (g) {
+      tip.appendChild(document.createElement('br'));
+      var a = document.createElement('a'); a.className = 'go'; a.href = '#g-' + g; a.textContent = '용어 모음에서 보기 ↓';
+      tip.appendChild(a);
+    }
+    tip.classList.add('on'); el.classList.add('open'); open = el; place(el);
+  }
+  function hide(force) {
+    if (pinned && !force) return;
+    pinned = false;
+    if (open) open.classList.remove('open');
+    open = null; tip.classList.remove('on');
+  }
+
+  document.querySelectorAll('.term').forEach(function (el) {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && !pinned) show(el); });
+    el.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'mouse' && !pinned) hideTimer = setTimeout(function () { hide(); }, 150);
+    });
+    el.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (pinned && open === el) return hide(true);
+      show(el); pinned = true;
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
+  });
+  tip.addEventListener('pointerenter', function () { clearTimeout(hideTimer); });
+  tip.addEventListener('pointerleave', function () { if (!pinned) hideTimer = setTimeout(function () { hide(); }, 150); });
+  tip.addEventListener('click', function (e) { e.stopPropagation(); if (e.target.tagName === 'A') hide(true); });
+  document.addEventListener('click', function () { hide(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(true); });
+  window.addEventListener('scroll', function () { if (open) place(open); }, { passive: true });
+  window.addEventListener('resize', function () { if (open) place(open); });
+
+  // ── 용어 찾기 ───────────────────────────────────────
+  var gf = document.querySelector('.g-filter');
+  if (gf) gf.addEventListener('input', function () {
+    var q = gf.value.trim().toLowerCase();
+    document.querySelectorAll('dl.glossary .g').forEach(function (it) {
+      it.hidden = !!q && it.textContent.toLowerCase().indexOf(q) < 0;
+    });
+  });
+
+  // ── 긴 표의 머리글 띄우기 ─────────────────────────────
+  // 표가 화면 높이보다 길면, 머리글이 화면 위로 지나간 뒤에도 복제본이 위에 붙어 있어요.
+  // 가로로 스크롤되는 표는 복제본도 같이 움직여요.
+  document.querySelectorAll('.table-scroll').forEach(function (box) {
+    var table = box.querySelector('table'), head = table && table.tHead;
+    if (!head) return;
+    var bar = document.createElement('div'); bar.className = 'thead-float'; bar.hidden = true;
+    bar.setAttribute('aria-hidden', 'true');
+    var copy = document.createElement('table'); copy.appendChild(head.cloneNode(true));
+    bar.appendChild(copy); document.body.appendChild(bar);
+    function size() {
+      var r = box.getBoundingClientRect(), cs = getComputedStyle(table);
+      bar.style.left = r.left + 'px'; bar.style.width = box.clientWidth + 'px';
+      copy.style.width = table.offsetWidth + 'px'; copy.style.fontSize = cs.fontSize;
+      var src = head.rows[0].cells, dst = copy.tHead.rows[0].cells;
+      for (var i = 0; i < src.length && i < dst.length; i++) {
+        dst[i].style.width = src[i].getBoundingClientRect().width + 'px';
+        dst[i].style.padding = getComputedStyle(src[i]).padding;
+      }
+    }
+    function update() {
+      var r = table.getBoundingClientRect(), h = head.offsetHeight;
+      var on = table.offsetHeight > window.innerHeight && r.top < 0 && r.bottom > h * 2;
+      if (on && bar.hidden) size();
+      bar.hidden = !on;
+      if (on) copy.style.transform = 'translateX(' + (-box.scrollLeft) + 'px)';
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', function () { if (!bar.hidden) size(); update(); });
+    box.addEventListener('scroll', update, { passive: true });
+    update();
+  });
+
+  // ── 목차: 지금 읽는 절을 파란색으로 ───────────────────
+  // 화면 위쪽 40% 선을 지난 마지막 절이 '지금 읽는 절'이에요.
+  var toc = document.querySelector('nav.toc');
+  var spy = [].slice.call(document.querySelectorAll('nav.toc a[href^="#"]')).map(function (a) {
+    return { a: a, el: document.getElementById(a.getAttribute('href').slice(1)) };
+  }).filter(function (x) { return x.el; });
+  var current = null, ticking = false;
+  function markToc() {
+    ticking = false;
+    var line = window.innerHeight * 0.4, cur = null;
+    for (var i = 0; i < spy.length; i++) {
+      if (spy[i].el.getBoundingClientRect().top <= line) cur = spy[i]; else break;
+    }
+    var de = document.documentElement;
+    if (spy.length && window.scrollY + window.innerHeight >= de.scrollHeight - 4) cur = spy[spy.length - 1];
+    if (cur === current) return;
+    if (current) { current.a.classList.remove('active'); current.a.removeAttribute('aria-current'); }
+    current = cur;
+    if (!cur) return;
+    cur.a.classList.add('active'); cur.a.setAttribute('aria-current', 'location');
+    // 떠 있는 목차가 길면 지금 항목이 보이도록 목차 안에서만 굴려요.
+    if (toc && getComputedStyle(toc).position === 'fixed') {
+      var t = cur.a.offsetTop, h = toc.clientHeight;
+      if (t < toc.scrollTop + 40 || t > toc.scrollTop + h - 40) toc.scrollTop = t - h / 2;
+    }
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(markToc); }
+  }, { passive: true });
+  window.addEventListener('resize', markToc);
+  markToc();
+
+  // ── 페이지 안 이동: 주소에 #이 남고, 뒤로 가기로 읽던 자리에 돌아와요 ──
+  // 건너뛰기 전 위치를 지금 기록에 적어 두고(replaceState), 새 기록을 쌓아요(pushState).
+  // 앱 화면처럼 뒤로 가기가 안 먹는 곳을 위해 '읽던 곳으로' 버튼도 띄워요.
+  var back = document.getElementById('jump-back');
+  var returnY = null, pushed = false;
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  function flash(el) {
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 2400);
+  }
+  function go(id, smooth) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    el.scrollIntoView({ block: el.tagName === 'SECTION' || el.classList.contains('tail') ? 'start' : 'center',
+      behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+    return el;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    if (!id || !document.getElementById(id)) return;
+    e.preventDefault();
+    var fromToc = !!a.closest('nav.toc');
+    var y = window.scrollY;
+    try {
+      history.replaceState({ y: y }, '');
+      history.pushState({ to: id }, '', '#' + id);
+      pushed = true;
+    } catch (err) { pushed = false; }
+    var el = go(id, fromToc);
+    if (!fromToc) {
+      returnY = y;
+      if (el && el.tagName !== 'SECTION' && !el.classList.contains('tail')) flash(el);
+      back.hidden = false;
+    }
+  }, true);
+  back.addEventListener('click', function () {
+    if (pushed) history.back();
+    else if (returnY !== null) { window.scrollTo(0, returnY); back.hidden = true; returnY = null; }
+  });
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || {};
+    if (typeof st.y === 'number') {
+      window.scrollTo(0, st.y);
+      back.hidden = true; returnY = null;
+    } else if (st.to) {
+      var el = go(st.to, false); if (el) flash(el);
+    } else if (location.hash.length > 1) {
+      go(decodeURIComponent(location.hash.slice(1)), false);
+    } else if (returnY !== null) {
+      window.scrollTo(0, returnY); back.hidden = true; returnY = null;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
