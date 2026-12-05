@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- yn-lock:start -->
+<style id="yn-lock">html{display:none !important}</style>
+<script>
+(function(){
+  var ok = false;
+  try { ok = localStorage.getItem('yn-unlock') === "0ae0086b8105aef35e25d0e2067cd69300646d3c0e31981f80c62860117bad90"; } catch (e) {}
+  if (ok) { var s = document.getElementById('yn-lock'); s.parentNode.removeChild(s); return; }
+  location.replace(new URL('../', location.href).pathname + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+})();
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  document.addEventListener('keydown', function(e){
+    var c = e.code, mod = e.ctrlKey || e.metaKey;
+    if (e.key === 'F12' ||
+        (mod && e.shiftKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC')) ||
+        (e.metaKey && e.altKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC' || c === 'KeyU')) ||
+        (mod && c === 'KeyU')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
+</script>
+<!-- yn-lock:end -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How I Review AI Code In A Software Factory (5 Tactics)</title>
+<link rel="stylesheet" media="(prefers-color-scheme: light)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<link rel="stylesheet" media="(prefers-color-scheme: dark)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+  :root{
+    --bg:#fff; --surface:#f9fafb; --surface-2:#f2f4f6;
+    --text:#191f28; --text-sub:#4e5968; --text-mute:#8b95a1;
+    --line:#e5e8eb; --brand:#3182f6; --brand-soft:#e8f3ff;
+    --warn:#ff8a00; --warn-soft:#fff4e6;
+    --info:#00b8a9; --info-soft:#e4f8f6;
+    --ok:#03b26c; --ok-soft:#e5f8ef; --danger:#f04452; --danger-soft:#feeced;
+    /* 그림 범주색: 같은 대상(단계, 역할, 종류)은 문서 전체에서 같은 색 */
+    --c1:#c9e2ff; --c2:#ffe0b3; --c3:#c8f0d8; --c4:#f6d0f0; --c5:#fff1a8; --c6:#d9d4ff;
+    --radius:16px; --maxw:760px; --tocw:232px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#17171c; --surface:#1e1e24; --surface-2:#26262e;
+      --text:#eaeaef; --text-sub:#b0b8c1; --text-mute:#8b95a1;
+      --line:#2e2e38; --brand:#5b9dff; --brand-soft:#1b2a44;
+      --warn:#ffab4a; --warn-soft:#3a2a13;
+      --info:#4fd6c8; --info-soft:#123330;
+      --ok:#3fd68f; --ok-soft:#12301f; --danger:#ff6b76; --danger-soft:#3a1a1d;
+      --c1:#1f3d63; --c2:#5a3d12; --c3:#1c4a30; --c4:#4f2449; --c5:#4d4513; --c6:#352f66;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",
+      "Noto Sans KR","Segoe UI",Roboto,sans-serif;
+    font-size:17px; line-height:1.75; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px 96px}
+  a{color:var(--brand); text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ── 머리말 ─────────────────────────────────────────── */
+  header{padding:56px 0 28px; border-bottom:1px solid var(--line)}
+  header h1{margin:0 0 12px; font-size:34px; line-height:1.35; letter-spacing:-.03em}
+  .lede{margin:0 0 20px; font-size:18px; color:var(--text-sub)}
+  .meta{display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    font-size:14px; color:var(--text-mute)}
+  .meta .dot{opacity:.4}
+  .src-btn{display:inline-flex; align-items:center; gap:6px; margin-top:16px;
+    padding:10px 16px; border-radius:999px; background:var(--brand-soft);
+    color:var(--brand); font-size:14px; font-weight:600}
+  .src-btn:hover{text-decoration:none; filter:brightness(.97)}
+
+  /* ── 핵심 요약 ──────────────────────────────────────── */
+  .keypoints{margin:32px 0; padding:24px 26px; background:var(--surface);
+    border-radius:var(--radius)}
+  .keypoints h2{margin:0 0 14px; font-size:15px; font-weight:700; color:var(--brand);
+    letter-spacing:.02em}
+  .keypoints ol{margin:0; padding-left:20px}
+  .keypoints li{margin:8px 0; color:var(--text-sub)}
+  .keypoints li strong{color:var(--text)}
+
+  /* ── 목차 ──────────────────────────────────────────── */
+  /* 좁은 화면: 머리말 아래 상자. 넓은 화면(1100px+): 본문 오른쪽에 떠 있고,
+     지금 읽는 절이 파란색으로 표시돼요. */
+  nav.toc{margin:0 0 40px; padding:20px 24px; border:1px solid var(--line);
+    border-radius:var(--radius)}
+  nav.toc h2{margin:0 0 10px; font-size:14px; color:var(--text-mute); font-weight:600}
+  nav.toc ol{margin:0; padding-left:20px}
+  nav.toc li{margin:4px 0; font-size:15px}
+  nav.toc a{display:block; padding:3px 10px; margin-left:-10px; border-radius:8px;
+    color:var(--text-sub); line-height:1.5; transition:background .15s, color .15s}
+  nav.toc a:hover{text-decoration:none; color:var(--text)}
+  nav.toc a.active{color:var(--brand); font-weight:700; background:var(--brand-soft)}
+  @media (min-width:1100px){
+    .wrap{margin-left:max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2))}
+    nav.toc{position:fixed; z-index:20; top:72px; width:var(--tocw);
+      left:calc(max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2)) + var(--maxw) + 28px);
+      max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain;
+      margin:0; padding:14px 10px 14px 14px; background:var(--bg); scrollbar-width:thin}
+    nav.toc h2{margin-bottom:6px; font-size:13px}
+    nav.toc ol{list-style:none; padding:0}
+    nav.toc li{margin:1px 0; font-size:14px}
+    nav.toc a{margin-left:0; border-left:2px solid transparent; border-radius:0 8px 8px 0}
+    nav.toc a.active{border-left-color:var(--brand)}
+  }
+
+  /* ── 본문 ──────────────────────────────────────────── */
+  section{padding-top:16px; margin-bottom:44px; scroll-margin-top:24px}
+  section h2{margin:0 0 6px; font-size:25px; line-height:1.4; letter-spacing:-.02em}
+  section h3{margin:32px 0 6px; font-size:19px; letter-spacing:-.02em}
+  p{margin:14px 0}
+  ul,ol{padding-left:22px}
+  li{margin:6px 0}
+  strong{font-weight:700}
+
+  .stamp{display:inline-block; margin-bottom:14px; padding:3px 10px; border-radius:8px;
+    background:var(--surface-2); color:var(--text-mute);
+    font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums}
+  a.stamp:hover{background:var(--brand-soft); color:var(--brand); text-decoration:none}
+
+  :target{scroll-margin-top:24px}
+  li:target,.hit{background:var(--brand-soft); border-radius:8px; transition:background .6s}
+  .tail li.hit{padding-inline:8px; margin-inline:-8px}
+  /* 단어집·출처로 건너뛴 뒤 읽던 자리로 돌아가는 버튼 */
+  #jump-back{position:fixed; z-index:40; left:50%; transform:translateX(-50%);
+    bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+    padding:11px 18px; border:0; border-radius:999px; background:var(--brand); color:#fff;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer; touch-action:manipulation;
+    box-shadow:0 8px 24px rgba(0,0,0,.22)}
+
+  /* ── 그림 ──────────────────────────────────────────── */
+  figure{margin:28px 0}
+  figure img{width:100%; height:auto; display:block; border-radius:12px;
+    border:1px solid var(--line); background:var(--surface)}
+  figcaption{margin-top:10px; font-size:14px; color:var(--text-mute); line-height:1.6}
+  figcaption a{color:var(--text-mute); text-decoration:underline; text-underline-offset:3px}
+
+  /* ── 표 ────────────────────────────────────────────── */
+  .table-scroll{margin:26px 0; overflow-x:auto; -webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse; width:100%; min-width:460px; font-size:15.5px}
+  th,td{padding:13px 14px; text-align:left; border-bottom:1px solid var(--line);
+    vertical-align:top}
+  thead th{background:var(--surface); font-size:14px; color:var(--text-sub);
+    font-weight:700; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  /* 화면보다 긴 표: 머리글이 읽는 동안 화면 위에 따라붙어요 (스크립트가 복제해서 띄워요) */
+  .thead-float{position:fixed; z-index:30; top:env(safe-area-inset-top, 0px); overflow:hidden;
+    background:var(--bg); box-shadow:0 4px 10px -4px rgba(0,0,0,.25)}
+  .thead-float table{min-width:0; table-layout:fixed; margin:0}
+  .thead-float th{box-sizing:border-box}
+  td code{font-size:13.5px}
+
+  /* ── 용어 팝업 ─────────────────────────────────────── */
+  /* 탭·클릭하면 카드가 고정돼요. 마우스는 올리기만 해도 미리 보여요. */
+  .term{border-bottom:1.5px dotted var(--brand); color:inherit; cursor:pointer;
+    background:none; border-radius:2px}
+  .term:hover,.term.open{background:var(--brand-soft)}
+  .term:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
+  #tip{position:fixed; z-index:50; width:max-content; max-width:min(360px, calc(100vw - 24px));
+    padding:14px 16px; background:var(--bg); color:var(--text);
+    border:1px solid var(--line); border-radius:14px;
+    font-size:14.5px; line-height:1.65; letter-spacing:-.01em;
+    box-shadow:0 10px 32px rgba(0,0,0,.18); opacity:0; visibility:hidden;
+    transition:opacity .12s ease}
+  #tip.on{opacity:1; visibility:visible}
+  #tip .tt{display:block; font-weight:700; font-size:15.5px}
+  #tip .te{display:block; margin-bottom:6px; font-size:12.5px; color:var(--text-mute)}
+  #tip .go{display:inline-block; margin-top:8px; font-size:13px; font-weight:600}
+
+  /* ── 박스 두 종류 ───────────────────────────────────
+     .more — 영상에 없던 내용을 바깥 출처에서 가져온 것 (출처 링크 필수)
+     .note — 문서를 읽는 데 필요한 안내 (재구성 영상 등, 출처 없음) */
+  aside{margin:26px 0; padding:20px 22px; border-radius:var(--radius)}
+  aside .tag{display:block; margin-bottom:8px; font-size:13px; font-weight:700}
+  aside p{margin:8px 0}
+  aside p:last-child{margin-bottom:0}
+  aside .cite{font-size:13.5px; color:var(--text-sub)}
+  aside.more{background:var(--warn-soft)}
+  aside.more .tag{color:var(--warn)}
+  aside.note{background:var(--info-soft)}
+  aside.note .tag{color:var(--info)}
+  aside .table-scroll{margin:12px 0 0}
+  aside table{min-width:320px; font-size:14.5px}
+  aside th,aside td{padding:9px 12px}
+
+  /* ── 직접 그린 그림 ────────────────────────────────── */
+  figure.diagram{padding:20px; border:1px solid var(--line); border-radius:12px;
+    background:var(--surface); overflow-x:auto}
+  /* 글자 크기는 svg 에 두고 text 가 물려받아요. 그래야 text 의 font-size 속성이 이겨요. */
+  figure.diagram svg{display:block; width:100%; height:auto; min-width:460px;
+    color:var(--text); font-family:inherit; font-size:13px}
+  figure.diagram svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  figure.diagram svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:1.5}
+  figure.diagram svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  figure.diagram svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  figure.diagram svg text{fill:var(--text)}
+  figure.diagram svg text.sub{fill:var(--text-mute); font-size:11.5px}
+  figure.diagram svg text.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace; font-size:12px}
+  /* 범주색: .c1~.c6 은 칸·막대를 칠해요 */
+  svg .c1{fill:var(--c1)} svg .c2{fill:var(--c2)} svg .c3{fill:var(--c3)}
+  svg .c4{fill:var(--c4)} svg .c5{fill:var(--c5)} svg .c6{fill:var(--c6)}
+  svg .cell{stroke:var(--text-mute); stroke-width:1}
+  svg .ok{fill:var(--ok-soft); stroke:var(--ok); stroke-width:1.5}
+  svg .bad{fill:var(--danger-soft); stroke:var(--danger); stroke-width:1.5}
+  svg .ring{fill:none; stroke:var(--brand); stroke-width:2; stroke-dasharray:5 4}
+  svg .dim{opacity:.35}
+  svg .axis{stroke:var(--line); stroke-width:1}
+  svg marker path{fill:var(--text-mute); stroke:none}
+  svg .bar{fill:var(--brand)} svg .bar.alt{fill:var(--warn)}
+  figure.diagram pre.mermaid{margin:0; padding:0; border:0; background:none; text-align:center}
+
+  /* ── 직접 돌려 보기 (explore) ───────────────────────────
+     controls(버튼·슬라이더) · legend · stage(svg) · readout(현재 값·이벤트 로그) */
+  .explore{margin:28px 0; padding:18px; border:1px solid var(--line); border-radius:var(--radius);
+    background:var(--surface)}
+  .explore > .tag{display:block; margin-bottom:10px; font-size:13px; font-weight:700; color:var(--brand)}
+  .explore .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px}
+  .explore button{padding:8px 14px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); color:var(--text); font:inherit; font-size:14.5px; cursor:pointer;
+    touch-action:manipulation}
+  .explore button.primary{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600}
+  .explore button:disabled{opacity:.45; cursor:default}
+  .explore label{display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text-sub)}
+  .explore input[type=range]{width:min(220px, 60vw); accent-color:var(--brand)}
+  .explore output,.explore .val{font-variant-numeric:tabular-nums; font-weight:700; color:var(--text)}
+  .explore .legend{display:flex; flex-wrap:wrap; gap:6px 14px; margin:0 0 10px; font-size:13px; color:var(--text-sub)}
+  .explore .legend i{display:inline-block; width:12px; height:12px; margin-right:5px; border-radius:3px;
+    vertical-align:-1px; border:1px solid var(--text-mute)}
+  .explore .stage{display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:14px}
+  .explore .stage > *{min-width:0}
+  .explore svg{display:block; width:100%; height:auto; color:var(--text); font-family:inherit; font-size:13px}
+  .explore svg text{fill:var(--text)}
+  .explore svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  .explore svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:2}
+  .explore svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  .explore svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  .explore .readout{font-size:14px; color:var(--text-sub)}
+  .explore .events{max-height:220px; overflow:auto; margin:0; padding:10px 12px; list-style:none;
+    background:var(--bg); border:1px solid var(--line); border-radius:10px;
+    font-size:13px; line-height:1.55}
+  .explore .events li{margin:2px 0}
+  .explore .try{margin:14px 0 0; padding:12px 14px; background:var(--bg); border-radius:12px; font-size:15px}
+  .explore .try b{display:block; margin-bottom:4px; color:var(--brand); font-size:13px}
+  .explore .try ol{margin:0; padding-left:20px}
+  @media (max-width:640px){ .explore .stage{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ .explore *{transition:none!important; animation:none!important} }
+
+  /* ── 따라 하기 단계 · 체크리스트 ─────────────────────── */
+  ol.steps{list-style:none; counter-reset:step; padding:0; margin:20px 0}
+  ol.steps > li{counter-increment:step; position:relative; margin:0 0 14px; padding:14px 16px 14px 56px;
+    background:var(--surface); border-radius:12px}
+  ol.steps > li::before{content:counter(step); position:absolute; left:16px; top:14px; width:28px; height:28px;
+    border-radius:50%; background:var(--brand); color:#fff; font-weight:700; font-size:14px;
+    display:flex; align-items:center; justify-content:center}
+  ol.steps .done{display:block; margin-top:6px; font-size:14px; color:var(--text-mute)}
+  ol.steps .done::before{content:"확인 · "; font-weight:700; color:var(--info)}
+  ul.checklist{list-style:none; padding:0}
+  ul.checklist li{position:relative; padding-left:30px; margin:10px 0}
+  ul.checklist li::before{content:""; position:absolute; left:2px; top:6px; width:16px; height:16px;
+    border:2px solid var(--brand); border-radius:4px}
+
+  /* ── 단어집 ─────────────────────────────────────────── */
+  .g-filter{width:100%; margin:0 0 12px; padding:10px 14px; border:1px solid var(--line);
+    border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:15px}
+  dl.glossary{margin:0}
+  dl.glossary .g{padding:12px 4px; border-bottom:1px solid var(--line); scroll-margin-top:24px}
+  dl.glossary .g:target{background:var(--brand-soft); border-radius:8px; padding-inline:12px}
+  dl.glossary dt{font-weight:700}
+  dl.glossary dt .en{margin-left:8px; font-weight:400; font-size:13px; color:var(--text-mute)}
+  dl.glossary dd{margin:4px 0 0; font-size:15px; color:var(--text-sub)}
+
+  /* ── 인용 ──────────────────────────────────────────── */
+  blockquote{margin:24px 0; padding:4px 0 4px 18px; border-left:3px solid var(--line);
+    color:var(--text-sub)}
+  blockquote p{margin:6px 0}
+  blockquote cite{display:block; margin-top:8px; font-size:13.5px; color:var(--text-mute);
+    font-style:normal}
+
+  /* ── 코드 ──────────────────────────────────────────── */
+  code{padding:2px 6px; border-radius:6px; background:var(--surface-2);
+    font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,Consolas,monospace;
+    font-size:.88em}
+  pre{margin:22px 0; padding:18px 20px; border-radius:12px; background:var(--surface);
+    border:1px solid var(--line); overflow-x:auto; line-height:1.6}
+  pre code{padding:0; background:none; font-size:14px}
+  pre code.hljs{padding:0; background:none}
+
+  /* ── 꼬리말 ────────────────────────────────────────── */
+  .tail{margin-top:56px; padding-top:32px; border-top:1px solid var(--line)}
+  .tail h2{font-size:20px; margin:0 0 14px}
+  .tail + .tail{margin-top:40px}
+  .tail ol{padding-left:20px}
+  .tail li{margin:10px 0; font-size:15px; color:var(--text-sub); scroll-margin-top:24px}
+  footer{margin-top:48px; padding-top:24px; border-top:1px solid var(--line);
+    font-size:13.5px; color:var(--text-mute)}
+
+  @media (max-width:640px){
+    body{font-size:16px}
+    header{padding-top:36px}
+    header h1{font-size:27px}
+    section h2{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>How I Review AI Code In A Software Factory (5 Tactics)</h1>
+  <p class="lede">에이전트 코드를 다 읽지 않고도 품질을 지키는 다섯 가지 방법을 정리했어요</p>
+  <div class="meta">
+    <span>Owain Lewis</span><span class="dot">·</span>
+    <span>영상 17:27</span><span class="dot">·</span>
+    <span>읽는 데 약 20분</span>
+  </div>
+  <a class="src-btn" href="https://www.youtube.com/watch?v=tPkrKJ923aU" target="_blank" rel="noopener">
+    원본 영상 보러 가기 →
+  </a>
+</header>
+
+<div class="keypoints">
+  <h2>핵심만 먼저</h2>
+  <ol>
+    <li>에이전트는 사람이 읽는 것보다 빨리 코드를 써요. 모든 변경을 사람이 리뷰하면 대기열이 밀리거나 대충 승인하게 돼요.</li>
+    <li>변경마다 위험이 달라요. 위험이 낮은 변경은 사람 없이, 높은 변경은 더 많은 사람이 보게 해요.</li>
+    <li>사람 리뷰는 품질 시스템의 한 층일 뿐이에요. <span class="term" data-term="정적 분석" data-en="Static analysis" data-desc="코드를 실행하지 않고 읽어서 버그나 위험한 패턴을 찾는 도구예요. 동시성 버그처럼 사람이 눈으로 놓치기 쉬운 걸 잡아요." data-g="7">정적 분석</span>, 테스트, AI(Artificial Intelligence) 리뷰, 머지 후 테스트가 함께 버그를 걸러요.</li>
+    <li>다섯 전략은 같은 파이프라인, <span class="term" data-term="머지 게이트" data-en="Merge gate" data-desc="PR을 머지하기 전에 위험도를 판정해 자동 머지할지 사람에게 넘길지 정하는 단계예요. 이 영상에서는 LLM이 정책 파일을 읽고 판정해요." data-g="2">머지 게이트</span>와 <span class="term" data-term="트립와이어" data-en="Tripwire" data-desc="모델 없이 코드로 정해진 규칙을 검사하는 안전장치예요. 같은 변경엔 늘 같은 답을 내고, 승인을 보류로만 바꿀 수 있어요." data-g="4">트립와이어</span>, 에이전트 전용 계정, 작업 증거, 머지 후 <span class="term" data-term="스테이징" data-en="Staging environment" data-desc="프로덕션과 비슷하게 꾸민 테스트 환경이에요. 머지한 변경을 여기서 먼저 돌려 보고 문제가 없으면 실제 서비스로 내보내요." data-g="11">스테이징</span> 테스트예요.</li>
+    <li>판단은 모델에게, 절대 일어나면 안 되는 일은 결정적 코드에게 맡겨요. 정책은 실수의 비용에 맞춰 정해요.</li>
+  </ol>
+</div>
+
+<nav class="toc">
+  <h2>목차</h2>
+  <ol>
+    <li><a href="#s1">왜 리뷰가 병목이 됐을까요</a></li>
+    <li><a href="#s2">다른 회사들은 이미 이렇게 해요</a></li>
+    <li><a href="#s3">리뷰는 품질 시스템의 한 층이에요</a></li>
+    <li><a href="#s4">전략 1: 모든 변경을 같은 파이프라인으로</a></li>
+    <li><a href="#s5">전략 2: 머지 게이트와 트립와이어</a></li>
+    <li><a href="#s6">전략 3·4·5: 전용 계정, 작업 증거, 머지 후 테스트</a></li>
+    <li><a href="#s7">위험만큼 리뷰하세요</a></li>
+    <li><a href="#corrections">자막 표기 바로잡기</a></li>
+    <li><a href="#glossary">이 글에 나온 용어</a></li>
+    <li><a href="#sources">참고한 곳</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="s1">
+  <a class="stamp" href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=0s" target="_blank" rel="noopener">00:00</a>
+  <h2>왜 리뷰가 병목이 됐을까요</h2>
+<p>발표자는 SpaceXSI의 Lauren Tan이 한 달에 PR(Pull Request)을 3,000개 넘게 냈다는 이야기로 시작해요. 하루 100개꼴이라 어떤 사람도 이만큼을 제대로 리뷰할 수 없어요. 그래서 던지는 질문은 하나예요. 에이전트가 자기 코드의 <b>일부</b>를 스스로 머지해도 괜찮을까요? 전부가 아니라 아주 작은 일부를 말하는 거예요.</p>
+<p>발표자가 화면에 띄운 정리 페이지 첫 화면이에요. 왼쪽 질문 옆에 숫자 세 개가 있어요. Anthropic에서 하루에 머지되는 변경이 30,000개(예전 2,500개), Claude Code 팀이 머지한 PR이 2배, 되돌린 비율이 40% 감소예요. 아래에는 '20년 차 엔지니어로서 리뷰를 없애자는 게 아니라 더 빠르면서 품질을 지키자는 것'이라는 문구가 있어요.</p>
+<figure>
+  <img src="assets/frame-0039.webp" alt="Can agents merge their own work? 제목 옆에 30,000, 2x, 40% 세 숫자와 설명이 적힌 정리 페이지">
+  <figcaption>질문은 "리뷰를 없앨까"가 아니라 "에이전트가 일부를 머지해도 될까"예요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=39s" target="_blank" rel="noopener">영상 00:39에서 보기</a></figcaption>
+</figure>
+<h3>"AI 슬롭"이라는 말부터 내려놔요</h3>
+<p>AI 코드 이야기가 나오면 사람들은 바로 "AI 슬롭"이라고 말해요. 발표자는 이 말에 정의가 없다고 봐요. 코드 품질도 다섯 명에게 물으면 다섯 가지 답이 나와요. 다만 유지보수할 수 있고, 불필요한 코드가 없고, 잘 돌아가고, 성능이 괜찮아야 한다는 데는 대체로 동의해요. 목표는 속도와 품질 중 하나를 고르는 게 아니라 둘 다 지키는 거예요.</p>
+<h3>에이전트는 사람이 읽는 것보다 빨리 써요</h3>
+<p>좋은 리뷰는 몇 시간, 여러 사람이 보면 며칠이 걸려요. 에이전트는 기다려 주지 않아요. 아래 화면의 손그림이 이 차이를 보여 줘요. 한 엔지니어가 하루에 낸 PR 100개를 카드 한 장씩 그렸어요. 시간당 하나씩 리뷰하면 하루에 제대로 리뷰되는 건 왼쪽 위 8장뿐이에요. 나머지 92장은 기다리거나 그냥 통과돼요.</p>
+<figure>
+  <img src="assets/frame-0212.webp" alt="30,000, 3,000, Hours 세 숫자 아래 PR 카드 100장을 그리고 8장만 리뷰된다고 표시한 화면">
+  <figcaption>리뷰를 모든 변경의 관문으로 두면 대부분은 기다리거나 대충 통과돼요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=132s" target="_blank" rel="noopener">영상 02:12에서 보기</a></figcaption>
+</figure>
+</section>
+
+<section id="s2">
+  <a class="stamp" href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=149s" target="_blank" rel="noopener">02:29</a>
+  <h2>다른 회사들은 이미 이렇게 해요</h2>
+<p>발표자가 가장 좋아한다는 글은 Intercom의 "AI is approving our pull requests"예요. 문제를 아주 분명하게 정리했기 때문이에요. 에이전트는 몇 분 만에 구현을 끝내는데 사람 리뷰는 몇 시간에서 며칠이 걸려요. 글은 이걸 <span class="term" data-term="임피던스 불일치" data-en="Impedance mismatch" data-desc="원래 전기에서 온 말로, 맞물린 두 쪽의 속도나 성질이 달라 흐름이 막히는 상태예요. 여기선 몇 분 만에 코드를 쓰는 에이전트와 며칠 걸리는 사람 리뷰의 차이예요." data-g="6">임피던스 불일치</span>라고 불러요.</p>
+<p>화면에 펼쳐진 단락이 그다음 이야기예요. 이 불일치가 쌓이면 대기열이 밀려 속도가 떨어지거나, 더 위험하게는 사람들이 diff를 훑고 승인만 누르는 <span class="term" data-term="러버 스탬핑" data-en="Rubber-stamping" data-desc="내용을 제대로 보지 않고 도장 찍듯 승인하는 일이에요. 리뷰가 밀리면 사람들이 diff만 훑고 승인을 누르게 돼요." data-g="5">러버 스탬핑</span>이 시작돼요. 많은 회사가 이 상태로 조용히 흘러가고 있다고도 적혀 있어요. 발표자는 이게 코드 리뷰를 웃음거리로 만든다고 말해요. 아래 단락은 제대로 하는 PR 리뷰가 원래 복잡한 일이라고 설명해요.</p>
+<figure>
+  <img src="assets/frame-0321.webp" alt="Intercom 블로그 글의 The PR review problem 부분. 러버 스탬핑과 PR 리뷰가 복잡한 과정이라는 단락이 보여요">
+  <figcaption>리뷰가 밀리면 대충 승인하는 일이 조용히 늘어나요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=201s" target="_blank" rel="noopener">영상 03:21에서 보기</a></figcaption>
+</figure>
+<p>이어서 Anthropic의 Addy Osmani가 쓴 글을 보여 줘요. 화면에 확대된 문장은 코드 리뷰의 목적 두 가지예요. 출시 전에 버그를 찾아 고치는 것, 그리고 팀이 코드베이스를 함께 이해하는 것이에요. 발표자는 이 글이 첫 번째 목적에 집중한다고 짚어요.</p>
+<figure>
+  <img src="assets/frame-0334.webp" alt="Code review serves two purposes: 1. 출시 전 버그 발견과 수정, 2. 코드베이스에 대한 공유된 이해, 두 줄이 확대된 화면">
+  <figcaption>이 영상이 다루는 건 첫 번째 목적, 버그를 막는 쪽이에요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=214s" target="_blank" rel="noopener">영상 03:34에서 보기</a></figcaption>
+</figure>
+<h3>이미 하고 있는 회사들</h3>
+<p>발표자의 정리 페이지에는 여섯 곳의 공개 숫자가 모여 있어요. 모두 사람 리뷰어 없이 AI가 일부 변경을 승인하거나 머지하는 곳이에요. 각 숫자 아래 작은 글씨가 출처 글 제목이에요.</p>
+<figure>
+  <img src="assets/frame-0350.webp" alt="Anthropic 2x, Intercom 19%, Customer.io 33 min, Rewind 40%, OpenAI 1,500, Lauren Tan SpaceXSI 11,000 여섯 칸과 출처 제목이 적힌 화면">
+  <figcaption>숫자마다 출처 글이 달려 있어요. 아래 표에 옮겨 적었어요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=230s" target="_blank" rel="noopener">영상 03:50에서 보기</a></figcaption>
+</figure>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>회사</th><th>숫자</th><th>화면에 적힌 내용</th></tr></thead>
+    <tbody>
+      <tr><td>Anthropic</td><td>2배</td><td>6월에서 9월 사이 머지된 PR이 두 배 넘게 늘고, 되돌린 비율은 40% 넘게 줄었어요</td></tr>
+      <tr><td>Intercom</td><td>19%</td><td>PR의 19% 넘게를 사람 리뷰어 없이 AI가 승인해요. 100개 넘는 파일럿에서 되돌린 건 0건이에요</td></tr>
+      <tr><td>Customer.io</td><td>33분</td><td>머지 시간이 3.5시간에서 33분으로 줄었어요. PR의 60% 넘게를 AI가 승인하고, 500개 이후 프로덕션 사고는 0건이에요</td></tr>
+      <tr><td>Rewind</td><td>40%</td><td>PR의 약 40%는 봇이 유일한 리뷰어예요. 봇이 승인한 PR 때문에 되돌린 건 0건이에요</td></tr>
+      <tr><td>OpenAI</td><td>1,500</td><td>한 제품에서 5개월 동안 PR 1,500개를 머지했어요. 사람 리뷰는 선택이고 에이전트가 직접 머지하기도 해요</td></tr>
+      <tr><td>Lauren Tan, SpaceXSI</td><td>11,000</td><td>팀 에이전트가 한 달에 PR 11,000개를 냈고, 되돌린 비율은 약 0.5%예요</td></tr>
+    </tbody>
+  </table>
+</div>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>표의 숫자는 각 회사의 원문과 맞아요. Intercom 글(2026년 4월 21일)은 19% 넘게 사람 없이 자동 승인되고, 100개 넘는 파일럿에서 AI가 승인한 PR을 되돌린 적이 없다고 써요. Customer.io는 3.5시간에서 33분, 60% 넘게 AI 승인, 500개 이후 사고 0건을 적었어요. Rewind 글(2026년 6월 1일)은 약 40%가 자동 승인으로 돌아오고 되돌림·사고가 0건이지만, 표본이 작아 방향만 보여 주는 숫자라고 스스로 밝혀요.</p>
+  <p>OpenAI 글(2026년 2월 11일)은 세 명이 Codex로 약 1,500개 PR을 열고 머지했으며, 사람이 리뷰할 수는 있지만 꼭 해야 하는 건 아니라고 써요. Lauren Tan의 숫자는 AI Engineer 발표 페이지 기준으로 한 달 동안 본인 3,000개, 팀 전체 11,000개이고, 되돌린 비율은 약 0.5%에서 자리 잡았어요. 페이지는 이 비율이 되돌림만 센 것이라 다음 PR에서 고친 버그는 빠진다고 덧붙여요.</p>
+  <p>Addy Osmani는 2026년 9월 Anthropic에 합류해 Claude Code를 맡고 있어요. 영상에 나온 글은 claude.dev 블로그의 "How the Claude Code team does code review"(2026년 10월 15일, 공동 저자 3명)예요. 하루 변경 2,500개에서 30,000개라는 숫자도 이 글에 있어요.</p>
+  <p class="cite">출처: <a href="https://www.intercom.com/blog/ai-is-approving-our-pull-requests-heres-how-we-made-it-safe" target="_blank" rel="noopener">Intercom 블로그</a> · <a href="https://customer.io/learn/how-we-work/how-we-taught-ai-to-approve-pull-requests" target="_blank" rel="noopener">Customer.io</a> · <a href="https://rewind.com/blog/ai-approve-pull-requests-safely/" target="_blank" rel="noopener">Rewind 블로그</a> · <a href="https://openai.com/index/harness-engineering/" target="_blank" rel="noopener">OpenAI — Harness engineering</a> · <a href="https://ai.engineer/talks/O_zcc6Xl12g-all-code-is-slop-except-mine" target="_blank" rel="noopener">AI Engineer — Lauren Tan 발표</a> · <a href="https://claude.dev/blog/solving-code-review-at-anthropic/" target="_blank" rel="noopener">claude.dev 블로그</a></p>
+</aside>
+<h3>위험의 스펙트럼 위에 놓고 보세요</h3>
+<p>발표자는 OpenAI 팀이 분류기로 리뷰 인원을 정한다고 말해요. 그런데 그때 화면에 뜬 카드 아래에는 "Anthropic's tiers. A classifier sets the tier from the change, not from who wrote it"이라고 적혀 있어요. 위험이 낮으면 검사 통과 후 사람 승인 없이, 중간이면 한 명, 높으면 두 명이 승인해요.</p>
+<figure>
+  <img src="assets/frame-0430.webp" alt="Low risk(검사 통과 후 사람 승인 없음), Medium risk(한 명 승인), High risk(두 명 승인) 세 카드가 나란히 있는 화면">
+  <figcaption>카드 아래 설명대로 위험도는 누가 썼는지가 아니라 변경 내용으로 정해요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=270s" target="_blank" rel="noopener">영상 04:30에서 보기</a></figcaption>
+</figure>
+<p>발표자의 기준도 같아요. DB(Database) 변경이나 인프라 삭제는 위험이 높아요. 문서 수정, 버그 수정, 작은 기능은 대체로 낮아요. 대부분은 그 사이 어딘가예요. 위험이 클수록 리뷰에 참여하는 사람을 늘리면 돼요. 사소한 변경에 위험한 변경만큼 시간을 쓰지 말라는 건 AI 이전에도 좋은 원칙이었어요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>분류기로 위험 단계를 정하는 방식은 Anthropic Claude Code 팀 글에 나와요. 분류기가 변경을 읽고 위험 단계를 고르고, 두 번째 분류기가 단계와 상관없이 사람이 더 필요한지 다시 물어요. 낮음(문서, 문구, 플래그 뒤 추가 변경)은 자동 리뷰와 보안 검사가 통과하면 사람 승인이 필요 없고, 중간은 한 명, 높음은 두 명이에요.</p>
+  <p>영상에서 이 방식을 OpenAI 팀의 것으로 말한 건 발표자의 설명이에요. OpenAI의 Harness engineering 글에는 사람 리뷰가 선택이라는 말은 있지만 분류기로 리뷰 인원을 정한다는 설명은 찾지 못했어요.</p>
+  <p class="cite">출처: <a href="https://claude.dev/blog/solving-code-review-at-anthropic/" target="_blank" rel="noopener">claude.dev — How the Claude Code team does code review</a> · <a href="https://openai.com/index/harness-engineering/" target="_blank" rel="noopener">OpenAI — Harness engineering</a></p>
+</aside>
+</section>
+
+<section id="s3">
+  <a class="stamp" href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=296s" target="_blank" rel="noopener">04:56</a>
+  <h2>리뷰는 품질 시스템의 한 층이에요</h2>
+<p>발표자는 우리가 만드는 게 코드 리뷰 시스템이 아니라 <b>코드 품질 시스템</b>이라고 말해요. 사람 리뷰만 품질 관문으로 두면 버그는 계속 프로덕션에 들어가요. 사람 리뷰가 모든 버그를 잡는다면 프로덕션 장애는 애초에 없었을 거예요.</p>
+<p>화면의 세로 막대 하나하나가 품질 층이고, 점은 버그예요. 왼쪽에서 들어온 점이 층을 지날수록 줄어들어요. 아래 괄호는 층을 세 구간으로 묶어요. PR 전(타입·린트, 정적 분석, <span class="term" data-term="형식 검증" data-en="Formal verification" data-desc="코드가 명세를 만족하는지 수학적으로 증명하는 방법이에요. 테스트가 몇 가지 경우만 확인한다면 형식 검증은 모든 경우를 따져요." data-g="8">형식 검증</span>, 테스트, 검증 루프), PR에서(보안 스캔, AI 리뷰, 머지 게이트, 사람 리뷰), 머지 후(브라우저 테스트, 부하·소크 테스트, 수동 QA(Quality Assurance))예요. 굵게 표시된 Human review는 그중 한 칸일 뿐이에요.</p>
+<figure>
+  <img src="assets/frame-0524.webp" alt="Review is one layer of a quality system 제목 아래 Types and lint부터 Manual QA까지 세로 막대 13개와 before the pull request, on the pull request, after the merge 세 구간이 그려진 화면">
+  <figcaption>층마다 일부 버그를 잡고 일부를 놓쳐요. 사람 리뷰는 그중 가장 비싼 층이에요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=324s" target="_blank" rel="noopener">영상 05:24에서 보기</a></figcaption>
+</figure>
+<p>아래 세 칸 문구도 같은 이야기를 해요. 리뷰는 놓치는 게 있고, 보안 스캐너나 동시성 버그를 찾는 정적 분석처럼 기계가 더 많이 보는 영역이 있고, 브라우저·부하 테스트처럼 diff로는 볼 수 없는 걸 머지 후에 잡아야 해요.</p>
+<h3>사람 리뷰가 이기는 곳</h3>
+<p>그렇다고 사람 리뷰가 쓸모없다는 말은 아니에요. 발표자가 꼽은 사람 리뷰의 자리는 체크리스트 네 칸이에요. 판단이 필요한 엔지니어링 결정, 팀이 변화를 알게 하는 것, 코드 품질 평가, 만드는 것이 실제 필요와 맞는지 확인하는 일이에요.</p>
+<figure>
+  <img src="assets/frame-0613.webp" alt="WHERE HUMAN REVIEW WINS 아래 Engineering judgment, Team awareness, Code quality, Product alignment 네 항목이 모두 체크된 화면">
+  <figcaption>사람의 시간은 이 네 가지에 쓰고, 나머지는 다른 층에 맡겨요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=373s" target="_blank" rel="noopener">영상 06:13에서 보기</a></figcaption>
+</figure>
+</section>
+
+<section id="s4">
+  <a class="stamp" href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=379s" target="_blank" rel="noopener">06:19</a>
+  <h2>전략 1: 모든 변경을 같은 파이프라인으로</h2>
+<p>첫 번째 전략은 파이프라인이에요. 파이프라인은 반복 가능성과 일관성을 주고, 반복 가능성과 일관성이 품질로 이어져요. CI(Continuous Integration)/CD 파이프라인이 있는 이유와 같아요. 발표자는 이게 <span class="term" data-term="소프트웨어 팩토리" data-en="Software factory" data-desc="코딩 에이전트 작업을 정해진 단계의 파이프라인으로 계속 돌리는 체계예요. 사람은 단계와 규칙을 설계하고, 개별 작업은 에이전트가 처리해요." data-g="1">소프트웨어 팩토리</span>라는 생각의 핵심이라고 말해요.</p>
+<p>화면의 상자 일곱 개가 매번 빠짐없이 거치는 단계예요. 상자 아래 작은 글씨가 누가 하는지예요. Checkout은 스크립트, Implement는 에이전트, Review는 두 번째 에이전트, Revise는 지적 수정, Publish는 PR 올리기, Merge gate는 위험 판단, Merge는 일반 코드예요.</p>
+<figure>
+  <img src="assets/frame-0638.webp" alt="Run every change through the same pipeline 제목 아래 Checkout, Implement, Review, Revise, Publish, Merge gate, Merge 일곱 상자가 화살표로 이어진 화면">
+  <figcaption>아래 세 칸은 시스템 사고, 반복 가능성, 측정과 개선이에요. 마지막 문구는 "Constraints liberate"예요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=398s" target="_blank" rel="noopener">영상 06:38에서 보기</a></figcaption>
+</figure>
+<p>단계가 고정되면 누구도 한 단계를 빼먹지 않아요. 매번 같은 방식으로 하니 지표를 모을 수 있고, 그 데이터로 파이프라인을 고칠 수 있어요.</p>
+<h3>Machinist 데모</h3>
+<p>발표자가 직접 만든 소프트웨어 팩토리 Machinist예요. 코딩 에이전트 작업을 파이프라인으로 돌리는 인프라에 가까워요. Runners 화면을 보면 vm-runner 한 대에 Antigravity, Claude Code, Codex 세 에이전트가 붙어 있어요. 오른쪽 "2 of 2 slots busy"가 <span class="term" data-term="동시성 제한" data-en="Concurrency limit" data-desc="한 번에 진행할 수 있는 작업 수의 상한이에요. Machinist에서는 러너 슬롯 수로 동시에 돌아가는 변경 수를 묶어요." data-g="12">동시성 제한</span>이에요. 한 번에 진행 중인 변경을 두 개로 묶어 둔 거예요.</p>
+<figure>
+  <img src="assets/frame-0752.webp" alt="Machinist Runners 화면. vm-runner에 Antigravity, Claude Code, Codex가 표시되고 2 of 2 slots busy 상태로 implement 작업 두 개가 돌고 있어요">
+  <figcaption>슬롯이 다 차면 새 작업은 기다려요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=472s" target="_blank" rel="noopener">영상 07:52에서 보기</a></figcaption>
+</figure>
+<p>작업 하나를 열면 위쪽에 같은 일곱 단계가 칸으로 보여요. 지금은 checkout이 Passed이고 implement가 돌고 있어요. 아래 로그는 Antigravity가 gemini-4-neon-high로 파일을 읽어 가는 과정이에요. Checkout은 스크립트만 돌리는 결정적 코드이고, Implement부터가 에이전트 단계예요.</p>
+<figure>
+  <img src="assets/frame-0819.webp" alt="작업 상세 화면. checkout, implement, review, revise, publish, merge-gate, merge 칸이 있고 implement 단계 로그가 펼쳐져 있어요">
+  <figcaption>결정적 코드와 에이전트 단계를 한 파이프라인에 섞어요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=499s" target="_blank" rel="noopener">영상 08:19에서 보기</a></figcaption>
+</figure>
+<p>파이프라인은 바꿀 수 있어요. 변경 종류에 따라 승인 단계나 프로모션 파이프라인을 붙이기도 해요. 그래도 대부분의 코드는 같은 단계를 거치게 하는 게 요점이에요.</p>
+<h3>같은 파이프라인이라 실험할 수 있어요</h3>
+<p>끝난 작업 화면의 단계 칸 아래 작은 글씨가 단계마다 쓴 모델이에요. implement는 gemini-4-neon-high, review는 opus, publish는 claude-opus-5-5, merge-gate는 haiku예요. 아래 목록에는 단계별 토큰과 비용이 찍혀요. 리뷰는 457k 토큰에 0.52달러, 머지 게이트는 162k 토큰에 0.01달러예요.</p>
+<figure>
+  <img src="assets/frame-0858.webp" alt="완료된 작업 화면. 머지 게이트 판정문과 Approved 표시, 단계별 모델 이름, 단계별 토큰과 비용이 보여요">
+  <figcaption>구현 모델을 더 싼 것으로 바꾸고 시간, 정확도, 비용을 비교해 볼 수 있어요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=538s" target="_blank" rel="noopener">영상 08:58에서 보기</a></figcaption>
+</figure>
+<p>발표자는 구현 모델을 더 싼 모델로 바꿔 보고 실행 시간, 결과가 맞았는지, 비용을 재 보자고 해요. 에이전트에게 주는 프롬프트를 고쳐 보는 것도 같은 방식으로 비교할 수 있어요.</p>
+</section>
+
+<section id="s5">
+  <a class="stamp" href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=570s" target="_blank" rel="noopener">09:30</a>
+  <h2>전략 2: 머지 게이트와 트립와이어</h2>
+<p>발표자가 가장 좋아하는 전략이에요. 변경을 위험도로 분류하고, 직접 정한 머지 정책에 따라 에이전트가 승인할지 말지를 정해요. 이걸 머지 게이트, 또는 <span class="term" data-term="LLM-as-a-Judge" data-desc="LLM에게 기준을 주고 다른 결과물을 평가하게 하는 방식이에요. 여기서는 diff가 머지 정책상 저위험인지 판정하는 역할이에요." data-g="3">LLM-as-a-Judge</span>라고 불러요.</p>
+<p>화면 오른쪽 위 문구가 요점이에요. 무엇이 저위험인지는 한 번 정해서 main에 커밋해요. PR은 자기를 판정하는 규칙을 고칠 수 없어요. 아래 표의 왼쪽이 자동 머지, 오른쪽이 사람이 필요한 변경이에요.</p>
+<figure>
+  <img src="assets/frame-0950.webp" alt="Merge Gates (LLM-As-A-Judge) 제목 아래 .machinist/merge-policy.md 기본 정책. Auto-merge 세 줄과 Needs a person 다섯 줄, 아래에 Strict fintech, Conservative, Balanced, Fast startup 네 정책이 보여요">
+  <figcaption>"The right policy depends on what a mistake costs you" — 실수의 비용이 정책을 정해요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=590s" target="_blank" rel="noopener">영상 09:50에서 보기</a></figcaption>
+</figure>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>자동 머지</th><th>사람이 필요</th></tr></thead>
+    <tbody>
+      <tr><td>테스트가 있는 기능, UI(User Interface) 변경, 버그 수정, 리팩터링</td><td>데이터와 스키마: 마이그레이션, 파괴적 저장소 변경</td></tr>
+      <tr><td>테스트, 문서, 문구, 일상 유지보수</td><td>보안과 인증: 인증, 권한, 세션, 시크릿</td></tr>
+      <tr><td><code>git revert</code> 한 번으로 되돌릴 수 있는 잘 범위 잡힌 변경</td><td>돈과 계약: 결제, 가격, 공개 API(Application Programming Interface)를 깨는 변경</td></tr>
+      <tr><td></td><td>릴리스와 공급망: CI, 배포 설정, 주요 의존성</td></tr>
+      <tr><td></td><td>위험 신호: 테스트 삭제, 관련 없는 대규모 변경</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>정답 정책은 없어요. 발표자는 개인 프로젝트에서는 회사보다 훨씬 느슨한 정책을 쓴다고 해요.</p>
+<h3>판정자, 트립와이어, 머지 체크</h3>
+<p>PR이 열리면 세 검사를 차례로 지나요. 그림의 1번 판정자는 LLM(Large Language Model)이나 결정 모델이에요. main의 정책과 diff를 읽고, GitHub 토큰 없이 작은 JSON(JavaScript Object Notation) 파일 하나만 써요. 2번 트립와이어와 3번 머지 체크는 모델 없는 Go 코드예요. 머지 체크는 자동 머지가 켜져 있는지, 리뷰가 통과했는지, CI가 모두 통과했는지, 헤드 커밋이 그대로인지 확인해요. 아래로 내려가는 화살표 셋은 하나라도 걸리면 PR이 열린 채로 라벨과 이유를 달고 사람에게 간다는 뜻이에요.</p>
+<figure>
+  <img src="assets/frame-1035.webp" alt="Pull request에서 The judge, The tripwire, The merge check 세 상자를 지나 Merged로 가는 흐름. 각 상자에서 아래 Held for a person 상자로 화살표가 내려가요">
+  <figcaption>세 검사를 모두 통과해야 머지돼요. 판정자가 속더라도 뒤의 두 코드 검사가 막아요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=635s" target="_blank" rel="noopener">영상 10:35에서 보기</a></figcaption>
+</figure>
+<p>트립와이어는 절대 깨면 안 되는 규칙을 검사하는 결정적 코드예요. 발표자의 예는 Terraform이나 DB 코드를 건드리면 바로 머지를 막는 거예요. 화면에는 네 가지가 있어요. CI 워크플로(에이전트가 자기를 검사하는 장치를 끄지 못하게), 머지 정책 파일(자기 규칙을 느슨하게 못 하게), 마이그레이션(대표적인 되돌릴 수 없는 변경), 새로 건너뛴 테스트(실패하는 테스트를 통과시키는 가장 쉬운 방법)예요.</p>
+<figure>
+  <img src="assets/frame-1100.webp" alt="The tripwire only pulls one way 제목 아래 CI workflows, The merge policy, Migrations, Skipped tests 네 항목과 Deterministic, One direction only 설명이 있는 화면">
+  <figcaption>트립와이어는 승인을 보류로 바꿀 수만 있고, 보류를 승인으로 바꿀 수는 없어요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=660s" target="_blank" rel="noopener">영상 11:00에서 보기</a></figcaption>
+</figure>
+<blockquote>
+  <p>Use a model for judgement. Use code for the things that must never happen.</p>
+  <p>판단에는 모델을 쓰고, 절대 일어나면 안 되는 일에는 코드를 써라.</p>
+  <cite>— 영상 화면 10:48 부근</cite>
+</blockquote>
+<h3>데모: 자동 승인된 변경</h3>
+<p>머지 게이트가 실제로 판정한 화면이에요. 맨 아래 로그 첫 줄에 Claude Code가 claude-haiku-5-5로 시작했다고 찍혀 있어요. 게이트는 main의 정책을 <code>git show</code>로 읽고 diff를 본 뒤 판정해요. 위쪽 판정 칸의 판정문은 이 변경이 추가만 하는 변경이고, 단위 테스트와 문서를 함께 넣었고, 인증·결제·스키마·CI·의존성을 건드리지 않으며, <code>git revert</code> 한 번으로 깨끗이 되돌릴 수 있다고 적어요. 그래서 Approved로 자동 머지됐어요.</p>
+<figure>
+  <img src="assets/frame-1132.webp" alt="Machinist 작업 화면의 머지 게이트 판정문, 단계별 비용, 그리고 merge-gate 단계를 펼친 로그">
+  <figcaption>판정 이유가 남아 있어서 나중에 왜 자동 머지됐는지 확인할 수 있어요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=692s" target="_blank" rel="noopener">영상 11:32에서 보기</a></figcaption>
+</figure>
+<p>발표자는 이 덕분에 여러 변경을 한꺼번에 돌려도 리뷰를 기다리다 낡아 버리는 변경이 쌓이지 않는다고 말해요. 이런 단순한 변경은 자동 머지하기 쉬워요.</p>
+<p>저장소의 <code>examples/merge-policies</code>에는 상황별 정책 예시가 있어요. 핀테크와 Amazon 같은 회사는 정책이 아주 달라야 한다는 거예요. 화면은 그중 Fast Startup 정책이에요. 위쪽 목록이 자동 머지(risk: low), 아래쪽이 사람 리뷰(risk: medium 또는 high) 대상이에요. 되돌릴 수 없는 데이터 변경, 인증과 시크릿, 결제, 배포와 CI, 테스트를 건너뛰거나 지우는 변경은 사람에게 가요.</p>
+<figure>
+  <img src="assets/frame-1215.webp" alt="GitHub의 machinist/examples/merge-policies/fast-startup.md. Auto-merge 네 줄과 Require human review 다섯 줄이 보여요">
+  <figcaption>정책은 마크다운 프롬프트라 팀 상황에 맞게 고쳐 쓰면 돼요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=735s" target="_blank" rel="noopener">영상 12:15에서 보기</a></figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Go로 만든 오픈소스 Machinist 저장소의 머지 정책 문서를 보면 정책 파일은 기본 브랜치의 <code>.machinist/merge-policy.md</code>이고, 판정자는 항상 <code>origin/HEAD</code>에서 읽어요. PR 브랜치에서 정책을 고쳐도 판정에 쓰이지 않는 이유예요.</p>
+  <p>예시 정책은 네 개예요. conservative(테스트·문서·문구 300줄 이하만), balanced(되돌릴 수 있는 변경 400줄 이하), fast-startup(되돌릴 수 있는 거의 모든 작업), strict-fintech(문서와 추가 테스트 200줄 이하만)이에요. 트립와이어는 <code>.github/workflows/</code>, 머지 정책 파일, SQL(Structured Query Language) 마이그레이션, 새로 건너뛴 테스트를 잡으면 판정자의 결과와 상관없이 사람 리뷰로 보내요.</p>
+  <p>처음에는 설정에서 <code>github.auto_merge: false</code>로 두는 관찰 모드를 권해요. 게이트가 판정 코멘트만 남기고 머지는 하지 않아요. 일주일쯤 판정을 지켜보고 정책을 다듬은 뒤 켜라는 거예요.</p>
+  <p class="cite">출처: <a href="https://github.com/owainlewis/machinist/blob/main/docs/merge-policies.md" target="_blank" rel="noopener">owainlewis/machinist — 머지 정책 문서</a> · <a href="https://github.com/owainlewis/machinist" target="_blank" rel="noopener">owainlewis/machinist</a></p>
+</aside>
+<h3>원래 아이디어는 Claude Ship이에요</h3>
+<p>발표자는 이 아이디어를 Anthropic의 Claude Ship에서 가져왔다고 말해요. 화면의 그림은 PR이 세 줄을 오르내리는 모습이에요. Review(Code Review)가 지적 2개를 내면 Fix(PR Steward)가 고쳐 올리고, 다시 리뷰해 지적 1개, 또 고치고, 지적이 없어지면 Approve(Claude Approvals)가 팀 정책에 따라 승인해서 머지 준비가 끝나요.</p>
+<figure>
+  <img src="assets/frame-1248.webp" alt="claude.com의 Introducing Claude Ship 글. Review, Fix, Approve 세 줄을 점선이 오르내리며 2 findings, fixes pushed, 1 finding, fix pushed, no issues, approved under team policy, Ready to merge로 이어지는 그림">
+  <figcaption>Machinist의 리뷰·수정·머지 게이트가 이 세 단계와 같은 구조예요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=768s" target="_blank" rel="noopener">영상 12:48에서 보기</a></figcaption>
+</figure>
+<p>발표자는 Claude Approvals도 정책에 결정적 규칙을 쓸 수 있다고 말해요. 예를 들어 문서 폴더만 바꾼 변경은 자동 승인하는 식이에요. 승인 대상이 아주 적을 수도, 많을 수도 있어요. 하는 일에 따라 달라요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Claude Ship은 2026년 11월 23일에 발표됐어요. Code Review는 정식 출시, PR Steward와 Claude Approvals는 베타이고, Team과 Enterprise 플랜에서 쓸 수 있어요. Code Review 혼자서는 PR을 승인하거나 막지 않고, PR Steward도 승인이나 머지를 하지 않도록 만들어졌어요.</p>
+  <p>Claude Approvals의 정책 파일은 <code>.claude/approvals.yml</code>이에요. 규칙마다 <code>paths</code>로 파일을 고르고, 필요한 승인 인원(<code>seats</code>)과 Claude가 승인·코멘트·차단 중 무엇을 할지 정해요. 처음 예시 파일은 <code>mode: observe</code>로 시작해서, 규칙이 무엇을 결정할지 보여 주기만 하고 강제하지 않아요.</p>
+  <p class="cite">출처: <a href="https://claude.com/resources/articles/introducing-claude-ship" target="_blank" rel="noopener">claude.com — Introducing Claude Ship</a> · <a href="https://code.claude.com/docs/en/claude-ship" target="_blank" rel="noopener">Claude Code 문서 — Claude Ship</a> · <a href="https://code.claude.com/docs/en/approvals-policy" target="_blank" rel="noopener">Claude Code 문서 — 정책 파일 레퍼런스</a></p>
+</aside>
+</section>
+
+<section id="s6">
+  <a class="stamp" href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=813s" target="_blank" rel="noopener">13:33</a>
+  <h2>전략 3·4·5: 전용 계정, 작업 증거, 머지 후 테스트</h2>
+<h3>전략 3: 에이전트에게 자기 계정을 주세요</h3>
+<p>많은 사람이 에이전트 작업을 자기 GitHub 계정으로 커밋해요. 발표자도 얼마 전까지 그랬어요. 그러면 누가 바꿨는지 알 수 없어요. 더 심각한 건 에이전트가 내 GitHub 권한을 전부 갖는다는 점이에요.</p>
+<p>화면 왼쪽 점선 상자는 사람과 에이전트가 계정 하나를 같이 쓰는 모습이에요. 누가 바꾸고 승인했는지 모르고, 에이전트가 내 모든 권한을 갖고, 워크플로를 바꾸거나 다른 프로젝트를 건드릴 수 있어요. 오른쪽은 각자 계정을 가진 모습이에요. 커밋과 코멘트마다 누가 했는지 보이고, 필요한 권한만 줘서 피해 범위가 작아요. 마지막 줄에는 Anthropic이 에이전트의 승인을 사람의 승인으로 세지 않는다고 적혀 있어요.</p>
+<figure>
+  <img src="assets/frame-1350.webp" alt="Give your agent its own identity 제목 아래 왼쪽 One shared account, 오른쪽 Its own account 그림과 각각 세 줄 설명이 있는 화면">
+  <figcaption>계정을 나누면 기록이 남고 권한을 좁힐 수 있어요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=830s" target="_blank" rel="noopener">영상 13:50에서 보기</a></figcaption>
+</figure>
+<p>에이전트 계정은 GitHub 앱이어도 되고 별도 사용자 계정이어도 돼요. 발표자의 팁은 플러스 별칭 메일이에요. 화면처럼 <code>you+agent@yourdomain.com</code>으로 가입하면 GitHub에서는 새 계정이 되고, 메일은 원래 받은편지함으로 와요.</p>
+<figure>
+  <img src="assets/frame-1416.webp" alt="A quick way to set one up 아래 you+agent@yourdomain.com 예시와 플러스 별칭 설명이 있는 화면">
+  <figcaption>메일함을 새로 만들 필요 없이 에이전트 계정을 만들 수 있어요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=856s" target="_blank" rel="noopener">영상 14:16에서 보기</a></figcaption>
+</figure>
+<p>실제 PR에서는 이렇게 보여요. machinistagent라는 Bot 계정이 "Machinist Merge Gate — Approved for auto-merge" 코멘트를 남겼어요. 커밋, 위험도 Low, 판정 이유, 다음 단계(CI 통과 후 자동 머지)가 적혀 있어요. 코드와 코멘트가 발표자가 아니라 에이전트에게서 왔다는 게 분명해요. 그래서 권한을 단단히 묶을 수 있고, 워크플로를 건드리지 못하게 막을 수도 있어요.</p>
+<figure>
+  <img src="assets/frame-1445.webp" alt="GitHub PR #788에 machinistagent Bot이 남긴 Machinist Merge Gate — Approved for auto-merge 코멘트">
+  <figcaption>작성자가 Bot으로 표시돼서 사람 작업과 섞이지 않아요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=885s" target="_blank" rel="noopener">영상 14:45에서 보기</a></figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>별도 사용자 계정을 만들 때는 GitHub 이용 약관을 봐 두세요. 약관은 무료 개인 계정 외에 무료 머신 계정을 하나까지만 둘 수 있고, 머신 계정이 한 일의 책임은 계정 주인에게 있다고 정해요. 여러 에이전트나 팀용이라면 GitHub 앱이 더 맞을 수 있어요.</p>
+  <p class="cite">출처: <a href="https://docs.github.com/en/site-policy/github-terms/github-terms-of-service" target="_blank" rel="noopener">GitHub 이용 약관 B.3</a></p>
+</aside>
+<h3>전략 4: 작업 증거를 요구하세요</h3>
+<p>에이전트의 변경을 직접 실행해서 확인하는 대신, 에이전트가 증거를 PR에 붙이게 해요. 발표자는 이걸 작업 증거라고 불러요. 방법은 간단해요. 에이전트 설정 파일(발표자는 agent.md라고 말해요)에 변경할 때마다 스크린샷이나 영상 워크스루를 올리라고 적으면 돼요.</p>
+<p>화면 위 문구는 "완료"라는 말을 믿지 말고 증거를 먼저 본 뒤, 필요할 때만 diff를 보라는 거예요. 아래 네 칸이 붙일 증거예요. 화면 변경의 스크린샷, 기능을 처음부터 끝까지 보여 주는 짧은 워크스루, 확인한 것(실행한 테스트와 명령, 출력), 확인 못 한 것(어디를 봐야 할지 알려 줘요)이에요.</p>
+<figure>
+  <img src="assets/frame-1511.webp" alt="Make the agent prove its work 제목 아래 스크린샷 그림과 체크 표시, A screenshot, A walkthrough, What it checked, What it didn’t 네 칸이 있는 화면">
+  <figcaption>확인 못 한 것까지 적게 하면 리뷰어가 볼 곳이 좁아져요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=911s" target="_blank" rel="noopener">영상 15:11에서 보기</a></figcaption>
+</figure>
+<p>실제 예는 발표자가 만드는 앱의 UI 변경이에요. 보드 열 안에서 카드 순서를 바꾸는 기능인데, PR의 Screenshots 칸에 19초짜리 데모 영상이 붙어 있어요. 에이전트가 직접 카드를 끌어다 놓고, 다른 열로 옮기고, 새로고침해도 순서가 유지되는 걸 보여 줘요.</p>
+<figure>
+  <img src="assets/frame-1540.webp" alt="GitHub PR #72의 Screenshots 칸. board-reorder-demo.mp4 영상에 Idea, Writing, Ready to film 열의 카드 보드가 보여요">
+  <figcaption>리뷰어는 코드를 돌려 보기 전에 영상으로 동작부터 확인해요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=940s" target="_blank" rel="noopener">영상 15:40에서 보기</a></figcaption>
+</figure>
+<h3>전략 5: 머지 후 프로덕션 전에 테스트하세요</h3>
+<p>마지막 전략은 프로덕션 전 환경이에요. 머지한 변경을 테스트 환경에 배포해 한동안 둬요. <span class="term" data-term="메모리 누수" data-en="Memory leak" data-desc="쓰고 난 메모리를 돌려주지 않아 사용량이 계속 늘어나는 버그예요. 오래 돌려 봐야 드러나서 머지 후 테스트가 필요해요." data-g="10">메모리 누수</span>, <span class="term" data-term="경쟁 상태" data-en="Race condition" data-desc="여러 작업이 동시에 같은 자원을 건드릴 때 실행 순서에 따라 결과가 달라지는 버그예요. diff만 읽어서는 잘 안 보여요." data-g="9">경쟁 상태</span>, 프로덕션에서만 드러나는 미묘한 성능 버그는 사람 리뷰로 잡을 수 없어요. 아무도 diff를 읽어서 이런 걸 보지 못해요.</p>
+<p>화면 그림은 Merged에서 스테이징을 거쳐 Production으로 가는 흐름이에요. 스테이징에서 성능 테스트와 모니터링을 하고, 버티면(once it holds) 프로덕션으로 보내고, 틀리면 위쪽 점선처럼 되돌려요. 오른쪽 아래 문구가 중요해요. "되돌리면 된다"는 말은 문제를 빨리 알아차릴 때만 성립해요. 그래서 이 단계가 머지 게이트를 안전하게 만들어요.</p>
+<figure>
+  <img src="assets/frame-1555.webp" alt="Test after the merge 제목 아래 Merged, Staging, Production 상자와 revert if it’s wrong 점선 화살표가 그려진 화면">
+  <figcaption>자동 머지가 안전하려면 머지 뒤에도 잡아낼 장치가 있어야 해요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=955s" target="_blank" rel="noopener">영상 15:55에서 보기</a></figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>화면 맨 아래 'Anthropic’s version'이라는 줄이 가리키는 건 Claude Code 팀 글의 머지 뒤 장치예요. 머지 큐는 main에 변경을 얹은 상태로 모든 검사를 다시 돌려서, 따로는 통과한 PR 둘이 합쳐져 main을 깨는 일을 막아요. 새 동작은 보통 플래그 뒤에 숨겨 사내 직원에게 먼저 내보내고, 플래그는 배포 없이 끌 수 있어요. 공개 릴리스는 latest 채널에 먼저 나가고 stable 채널이 뒤따라요.</p>
+  <p class="cite">출처: <a href="https://claude.dev/blog/solving-code-review-at-anthropic/" target="_blank" rel="noopener">claude.dev — How the Claude Code team does code review</a></p>
+</aside>
+</section>
+
+<section id="s7">
+  <a class="stamp" href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=975s" target="_blank" rel="noopener">16:15</a>
+  <h2>위험만큼 리뷰하세요</h2>
+<p>발표자는 모든 걸 똑같이 다루는 게 순진한 생각이라고 정리해요. 화면의 세 줄이 그 이유예요. 모든 코드 변경이 같지 않아요(문서 오타 수정은 DB 마이그레이션이 아니에요). 모든 리뷰가 같지 않아요(린터, AI 리뷰어, 시니어 엔지니어는 각자 다른 걸 잡아요). 모든 회사가 같지 않아요(누구나 장애 한 번에 수십억이 날아가는 Amazon은 아니에요).</p>
+<figure>
+  <img src="assets/frame-1624.webp" alt="It’s naive to treat everything the same 제목 아래 Not all code changes, Not all review, Not all companies are the same 세 줄과 각 설명이 있는 화면">
+  <figcaption>반대 의견 대부분은 가장 위험한 변경을 가장 큰 회사에서 가장 가벼운 리뷰로 처리하는 장면을 떠올려서 나와요. <a href="https://www.youtube.com/watch?v=tPkrKJ923aU&amp;t=984s" target="_blank" rel="noopener">영상 16:24에서 보기</a></figcaption>
+</figure>
+<p>다섯 전략을 한 번에 보면 이래요.</p>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>전략</th><th>하는 일</th><th>막는 문제</th></tr></thead>
+    <tbody>
+      <tr><td>1. 같은 파이프라인</td><td>모든 변경이 같은 단계를 거쳐요</td><td>단계 누락, 측정할 수 없는 과정</td></tr>
+      <tr><td>2. 머지 게이트와 트립와이어</td><td>정책으로 위험도를 판정하고, 규칙은 코드로 막아요</td><td>리뷰 대기열, 위험한 변경의 자동 머지</td></tr>
+      <tr><td>3. 에이전트 전용 계정</td><td>에이전트에게 따로 계정과 좁은 권한을 줘요</td><td>누가 했는지 모름, 과한 권한</td></tr>
+      <tr><td>4. 작업 증거</td><td>스크린샷, 영상, 확인한 것과 못 한 것을 붙여요</td><td>"완료"라는 말만 믿는 리뷰</td></tr>
+      <tr><td>5. 머지 후 테스트</td><td>스테이징에서 성능 테스트와 모니터링을 해요</td><td>diff로 안 보이는 메모리 누수, 경쟁 상태</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>발표자는 AI로 코드를 자동 머지하자는 말이 논쟁거리라는 걸 인정해요. 그래도 에이전트가 이만큼 유능해진 지금은 열린 마음으로 일하는 방식을 다시 생각하고, 워크플로를 바꾸고, 새 모범 사례를 만들어 가야 한다고 말하며 끝내요.</p>
+</section>
+
+<section id="corrections">
+  <h2>자막 표기 바로잡기</h2>
+<aside class="note">
+  <span class="tag">자막 관련 참고</span>
+  <p>자동생성 자막이라 이름과 용어가 잘못 받아적힌 곳이 있어요. 화면을 보고 이렇게 바로잡았어요.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>자막 표기</th><th>실제</th><th>메모</th></tr></thead>
+    <tbody>
+      <tr><td>genetic engineering</td><td>agentic engineering</td><td>영상 첫 문장 (추정)</td></tr>
+      <tr><td>Lauren Tan from SpaceX</td><td>Lauren Tan, SpaceXSI</td><td>화면과 발표 페이지 표기</td></tr>
+      <tr><td>Grokbot team</td><td>Grok Bot 팀</td><td>발표 페이지 표기</td></tr>
+      <tr><td>Anti-Gravity</td><td>Antigravity</td><td>Google의 코딩 에이전트</td></tr>
+      <tr><td>Gemini 4 Neon high</td><td>gemini-4-neon-high</td><td>Machinist 화면의 모델 이름</td></tr>
+      <tr><td>Claude ship</td><td>Claude Ship</td><td>Anthropic 제품 이름</td></tr>
+      <tr><td>u plus your agent at your domain.com</td><td>you+agent@yourdomain.com</td><td>화면의 예시 주소</td></tr>
+      <tr><td>agent.md</td><td>AGENTS.md 같은 에이전트 설정 파일</td><td>(추정)</td></tr>
+    </tbody>
+  </table></div>
+</aside>
+</section>
+</main>
+
+<div class="tail" id="glossary">
+  <h2>이 글에 나온 용어</h2>
+  <input class="g-filter" type="search" placeholder="용어 찾기" aria-label="용어 찾기">
+  <dl class="glossary">
+    <div class="g" id="g-9"><dt>경쟁 상태<span class="en">Race condition</span></dt><dd>여러 작업이 동시에 같은 자원을 건드릴 때 실행 순서에 따라 결과가 달라지는 버그예요. diff만 읽어서는 잘 안 보여요.</dd></div>
+    <div class="g" id="g-12"><dt>동시성 제한<span class="en">Concurrency limit</span></dt><dd>한 번에 진행할 수 있는 작업 수의 상한이에요. Machinist에서는 러너 슬롯 수로 동시에 돌아가는 변경 수를 묶어요.</dd></div>
+    <div class="g" id="g-5"><dt>러버 스탬핑<span class="en">Rubber-stamping</span></dt><dd>내용을 제대로 보지 않고 도장 찍듯 승인하는 일이에요. 리뷰가 밀리면 사람들이 diff만 훑고 승인을 누르게 돼요.</dd></div>
+    <div class="g" id="g-2"><dt>머지 게이트<span class="en">Merge gate</span></dt><dd>PR을 머지하기 전에 위험도를 판정해 자동 머지할지 사람에게 넘길지 정하는 단계예요. 이 영상에서는 LLM이 정책 파일을 읽고 판정해요.</dd></div>
+    <div class="g" id="g-10"><dt>메모리 누수<span class="en">Memory leak</span></dt><dd>쓰고 난 메모리를 돌려주지 않아 사용량이 계속 늘어나는 버그예요. 오래 돌려 봐야 드러나서 머지 후 테스트가 필요해요.</dd></div>
+    <div class="g" id="g-1"><dt>소프트웨어 팩토리<span class="en">Software factory</span></dt><dd>코딩 에이전트 작업을 정해진 단계의 파이프라인으로 계속 돌리는 체계예요. 사람은 단계와 규칙을 설계하고, 개별 작업은 에이전트가 처리해요.</dd></div>
+    <div class="g" id="g-11"><dt>스테이징<span class="en">Staging environment</span></dt><dd>프로덕션과 비슷하게 꾸민 테스트 환경이에요. 머지한 변경을 여기서 먼저 돌려 보고 문제가 없으면 실제 서비스로 내보내요.</dd></div>
+    <div class="g" id="g-6"><dt>임피던스 불일치<span class="en">Impedance mismatch</span></dt><dd>원래 전기에서 온 말로, 맞물린 두 쪽의 속도나 성질이 달라 흐름이 막히는 상태예요. 여기선 몇 분 만에 코드를 쓰는 에이전트와 며칠 걸리는 사람 리뷰의 차이예요.</dd></div>
+    <div class="g" id="g-7"><dt>정적 분석<span class="en">Static analysis</span></dt><dd>코드를 실행하지 않고 읽어서 버그나 위험한 패턴을 찾는 도구예요. 동시성 버그처럼 사람이 눈으로 놓치기 쉬운 걸 잡아요.</dd></div>
+    <div class="g" id="g-4"><dt>트립와이어<span class="en">Tripwire</span></dt><dd>모델 없이 코드로 정해진 규칙을 검사하는 안전장치예요. 같은 변경엔 늘 같은 답을 내고, 승인을 보류로만 바꿀 수 있어요.</dd></div>
+    <div class="g" id="g-8"><dt>형식 검증<span class="en">Formal verification</span></dt><dd>코드가 명세를 만족하는지 수학적으로 증명하는 방법이에요. 테스트가 몇 가지 경우만 확인한다면 형식 검증은 모든 경우를 따져요.</dd></div>
+    <div class="g"><dt>AI</dt><dd>Artificial Intelligence</dd></div>
+    <div class="g"><dt>API</dt><dd>Application Programming Interface</dd></div>
+    <div class="g"><dt>CI</dt><dd>Continuous Integration</dd></div>
+    <div class="g"><dt>DB</dt><dd>Database</dd></div>
+    <div class="g"><dt>JSON</dt><dd>JavaScript Object Notation</dd></div>
+    <div class="g"><dt>LLM</dt><dd>Large Language Model</dd></div>
+    <div class="g" id="g-3"><dt>LLM-as-a-Judge</dt><dd>LLM에게 기준을 주고 다른 결과물을 평가하게 하는 방식이에요. 여기서는 diff가 머지 정책상 저위험인지 판정하는 역할이에요.</dd></div>
+    <div class="g"><dt>PR</dt><dd>Pull Request</dd></div>
+    <div class="g"><dt>QA</dt><dd>Quality Assurance</dd></div>
+    <div class="g"><dt>SQL</dt><dd>Structured Query Language</dd></div>
+    <div class="g"><dt>UI</dt><dd>User Interface</dd></div>
+  </dl>
+</div>
+
+<div class="tail" id="sources">
+  <h2>참고한 곳</h2>
+  <ol>
+    <li id="src-1"><a href="https://www.youtube.com/watch?v=tPkrKJ923aU" target="_blank" rel="noopener">원본 영상 — Owain Lewis</a></li>
+    <li id="src-2"><a href="https://www.intercom.com/blog/ai-is-approving-our-pull-requests-heres-how-we-made-it-safe" target="_blank" rel="noopener">Intercom — AI is approving our pull requests: Here&#x27;s how we made it safe</a></li>
+    <li id="src-3"><a href="https://claude.dev/blog/solving-code-review-at-anthropic/" target="_blank" rel="noopener">claude.dev — How the Claude Code team does code review</a></li>
+    <li id="src-4"><a href="https://customer.io/learn/how-we-work/how-we-taught-ai-to-approve-pull-requests" target="_blank" rel="noopener">Customer.io — How we taught AI to approve pull requests</a></li>
+    <li id="src-5"><a href="https://rewind.com/blog/ai-approve-pull-requests-safely/" target="_blank" rel="noopener">Rewind — Review is the bottleneck now</a></li>
+    <li id="src-6"><a href="https://openai.com/index/harness-engineering/" target="_blank" rel="noopener">OpenAI — Harness engineering</a></li>
+    <li id="src-7"><a href="https://ai.engineer/talks/O_zcc6Xl12g-all-code-is-slop-except-mine" target="_blank" rel="noopener">AI Engineer — All Code Is Slop (Except Mine), Lauren Tan</a></li>
+    <li id="src-8"><a href="https://github.com/owainlewis/machinist" target="_blank" rel="noopener">GitHub — owainlewis/machinist</a></li>
+    <li id="src-9"><a href="https://github.com/owainlewis/machinist/blob/main/docs/merge-policies.md" target="_blank" rel="noopener">GitHub — machinist 머지 정책 문서</a></li>
+    <li id="src-10"><a href="https://claude.com/resources/articles/introducing-claude-ship" target="_blank" rel="noopener">claude.com — Introducing Claude Ship</a></li>
+    <li id="src-11"><a href="https://code.claude.com/docs/en/claude-ship" target="_blank" rel="noopener">Claude Code 문서 — Claude Ship</a></li>
+    <li id="src-12"><a href="https://code.claude.com/docs/en/approvals-policy" target="_blank" rel="noopener">Claude Code 문서 — Claude Approvals 정책 파일</a></li>
+    <li id="src-13"><a href="https://docs.github.com/en/site-policy/github-terms/github-terms-of-service" target="_blank" rel="noopener">GitHub 이용 약관</a></li>
+  </ol>
+</div>
+
+<footer>2026년 12월 5일에 이 영상을 보고 정리했어요. 원본은 Owain Lewis 채널에 있어요.</footer>
+
+</div>
+
+<div id="tip" role="dialog" aria-live="polite"></div>
+<button type="button" id="jump-back" hidden>↩ 읽던 곳으로</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script type="module">
+  // Mermaid 다이어그램: 라이트/다크 테마를 시스템 설정에 맞춘다. 오프라인이면 소스가 그대로 보인다.
+  if (document.querySelector('pre.mermaid')) {
+    try {
+      const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+      await mermaid.run({ querySelector: 'pre.mermaid' });
+    } catch (e) { console.warn('mermaid unavailable', e); }
+  }
+</script>
+<script>
+(function () {
+  // ── 코드 하이라이트 ─────────────────────────────────
+  if (window.hljs) document.querySelectorAll('pre code[class^="language-"]').forEach(function (b) { hljs.highlightElement(b); });
+
+  // ── 용어 팝업 ───────────────────────────────────────
+  // 탭·클릭하면 카드가 고정되고, 바깥을 누르거나 Esc 로 닫혀요.
+  // 마우스는 올리기만 해도 미리 보여요(터치에서 생기는 가짜 hover 는 무시해요).
+  var tip = document.getElementById('tip');
+  var open = null, pinned = false, hideTimer = null;
+
+  function place(el) {
+    var r = el.getBoundingClientRect();
+    tip.style.left = '0px'; tip.style.top = '0px';
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), vw - tw - 12);
+    var top = r.bottom + 8;
+    if (top + th > vh - 12) top = Math.max(12, r.top - th - 8);
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function show(el) {
+    clearTimeout(hideTimer);
+    var desc = el.getAttribute('data-desc');
+    if (!desc) return;
+    if (open && open !== el) open.classList.remove('open');
+    tip.innerHTML = '';
+    var tt = document.createElement('span'); tt.className = 'tt';
+    tt.textContent = el.getAttribute('data-term') || el.textContent; tip.appendChild(tt);
+    var en = el.getAttribute('data-en');
+    if (en) { var te = document.createElement('span'); te.className = 'te'; te.textContent = en; tip.appendChild(te); }
+    tip.appendChild(document.createTextNode(desc));
+    var g = el.getAttribute('data-g');
+    if (g) {
+      tip.appendChild(document.createElement('br'));
+      var a = document.createElement('a'); a.className = 'go'; a.href = '#g-' + g; a.textContent = '용어 모음에서 보기 ↓';
+      tip.appendChild(a);
+    }
+    tip.classList.add('on'); el.classList.add('open'); open = el; place(el);
+  }
+  function hide(force) {
+    if (pinned && !force) return;
+    pinned = false;
+    if (open) open.classList.remove('open');
+    open = null; tip.classList.remove('on');
+  }
+
+  document.querySelectorAll('.term').forEach(function (el) {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && !pinned) show(el); });
+    el.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'mouse' && !pinned) hideTimer = setTimeout(function () { hide(); }, 150);
+    });
+    el.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (pinned && open === el) return hide(true);
+      show(el); pinned = true;
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
+  });
+  tip.addEventListener('pointerenter', function () { clearTimeout(hideTimer); });
+  tip.addEventListener('pointerleave', function () { if (!pinned) hideTimer = setTimeout(function () { hide(); }, 150); });
+  tip.addEventListener('click', function (e) { e.stopPropagation(); if (e.target.tagName === 'A') hide(true); });
+  document.addEventListener('click', function () { hide(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(true); });
+  window.addEventListener('scroll', function () { if (open) place(open); }, { passive: true });
+  window.addEventListener('resize', function () { if (open) place(open); });
+
+  // ── 용어 찾기 ───────────────────────────────────────
+  var gf = document.querySelector('.g-filter');
+  if (gf) gf.addEventListener('input', function () {
+    var q = gf.value.trim().toLowerCase();
+    document.querySelectorAll('dl.glossary .g').forEach(function (it) {
+      it.hidden = !!q && it.textContent.toLowerCase().indexOf(q) < 0;
+    });
+  });
+
+  // ── 긴 표의 머리글 띄우기 ─────────────────────────────
+  // 표가 화면 높이보다 길면, 머리글이 화면 위로 지나간 뒤에도 복제본이 위에 붙어 있어요.
+  // 가로로 스크롤되는 표는 복제본도 같이 움직여요.
+  document.querySelectorAll('.table-scroll').forEach(function (box) {
+    var table = box.querySelector('table'), head = table && table.tHead;
+    if (!head) return;
+    var bar = document.createElement('div'); bar.className = 'thead-float'; bar.hidden = true;
+    bar.setAttribute('aria-hidden', 'true');
+    var copy = document.createElement('table'); copy.appendChild(head.cloneNode(true));
+    bar.appendChild(copy); document.body.appendChild(bar);
+    function size() {
+      var r = box.getBoundingClientRect(), cs = getComputedStyle(table);
+      bar.style.left = r.left + 'px'; bar.style.width = box.clientWidth + 'px';
+      copy.style.width = table.offsetWidth + 'px'; copy.style.fontSize = cs.fontSize;
+      var src = head.rows[0].cells, dst = copy.tHead.rows[0].cells;
+      for (var i = 0; i < src.length && i < dst.length; i++) {
+        dst[i].style.width = src[i].getBoundingClientRect().width + 'px';
+        dst[i].style.padding = getComputedStyle(src[i]).padding;
+      }
+    }
+    function update() {
+      var r = table.getBoundingClientRect(), h = head.offsetHeight;
+      var on = table.offsetHeight > window.innerHeight && r.top < 0 && r.bottom > h * 2;
+      if (on && bar.hidden) size();
+      bar.hidden = !on;
+      if (on) copy.style.transform = 'translateX(' + (-box.scrollLeft) + 'px)';
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', function () { if (!bar.hidden) size(); update(); });
+    box.addEventListener('scroll', update, { passive: true });
+    update();
+  });
+
+  // ── 목차: 지금 읽는 절을 파란색으로 ───────────────────
+  // 화면 위쪽 40% 선을 지난 마지막 절이 '지금 읽는 절'이에요.
+  var toc = document.querySelector('nav.toc');
+  var spy = [].slice.call(document.querySelectorAll('nav.toc a[href^="#"]')).map(function (a) {
+    return { a: a, el: document.getElementById(a.getAttribute('href').slice(1)) };
+  }).filter(function (x) { return x.el; });
+  var current = null, ticking = false;
+  function markToc() {
+    ticking = false;
+    var line = window.innerHeight * 0.4, cur = null;
+    for (var i = 0; i < spy.length; i++) {
+      if (spy[i].el.getBoundingClientRect().top <= line) cur = spy[i]; else break;
+    }
+    var de = document.documentElement;
+    if (spy.length && window.scrollY + window.innerHeight >= de.scrollHeight - 4) cur = spy[spy.length - 1];
+    if (cur === current) return;
+    if (current) { current.a.classList.remove('active'); current.a.removeAttribute('aria-current'); }
+    current = cur;
+    if (!cur) return;
+    cur.a.classList.add('active'); cur.a.setAttribute('aria-current', 'location');
+    // 떠 있는 목차가 길면 지금 항목이 보이도록 목차 안에서만 굴려요.
+    if (toc && getComputedStyle(toc).position === 'fixed') {
+      var t = cur.a.offsetTop, h = toc.clientHeight;
+      if (t < toc.scrollTop + 40 || t > toc.scrollTop + h - 40) toc.scrollTop = t - h / 2;
+    }
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(markToc); }
+  }, { passive: true });
+  window.addEventListener('resize', markToc);
+  markToc();
+
+  // ── 페이지 안 이동: 주소에 #이 남고, 뒤로 가기로 읽던 자리에 돌아와요 ──
+  // 건너뛰기 전 위치를 지금 기록에 적어 두고(replaceState), 새 기록을 쌓아요(pushState).
+  // 앱 화면처럼 뒤로 가기가 안 먹는 곳을 위해 '읽던 곳으로' 버튼도 띄워요.
+  var back = document.getElementById('jump-back');
+  var returnY = null, pushed = false;
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  function flash(el) {
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 2400);
+  }
+  function go(id, smooth) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    el.scrollIntoView({ block: el.tagName === 'SECTION' || el.classList.contains('tail') ? 'start' : 'center',
+      behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+    return el;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    if (!id || !document.getElementById(id)) return;
+    e.preventDefault();
+    var fromToc = !!a.closest('nav.toc');
+    var y = window.scrollY;
+    try {
+      history.replaceState({ y: y }, '');
+      history.pushState({ to: id }, '', '#' + id);
+      pushed = true;
+    } catch (err) { pushed = false; }
+    var el = go(id, fromToc);
+    if (!fromToc) {
+      returnY = y;
+      if (el && el.tagName !== 'SECTION' && !el.classList.contains('tail')) flash(el);
+      back.hidden = false;
+    }
+  }, true);
+  back.addEventListener('click', function () {
+    if (pushed) history.back();
+    else if (returnY !== null) { window.scrollTo(0, returnY); back.hidden = true; returnY = null; }
+  });
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || {};
+    if (typeof st.y === 'number') {
+      window.scrollTo(0, st.y);
+      back.hidden = true; returnY = null;
+    } else if (st.to) {
+      var el = go(st.to, false); if (el) flash(el);
+    } else if (location.hash.length > 1) {
+      go(decodeURIComponent(location.hash.slice(1)), false);
+    } else if (returnY !== null) {
+      window.scrollTo(0, returnY); back.hidden = true; returnY = null;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
