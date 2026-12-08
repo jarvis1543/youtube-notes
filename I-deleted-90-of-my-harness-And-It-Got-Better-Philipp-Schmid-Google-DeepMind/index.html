@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- yn-lock:start -->
+<style id="yn-lock">html{display:none !important}</style>
+<script>
+(function(){
+  var ok = false;
+  try { ok = localStorage.getItem('yn-unlock') === "0ae0086b8105aef35e25d0e2067cd69300646d3c0e31981f80c62860117bad90"; } catch (e) {}
+  if (ok) { var s = document.getElementById('yn-lock'); s.parentNode.removeChild(s); return; }
+  location.replace(new URL('../', location.href).pathname + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+})();
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  document.addEventListener('keydown', function(e){
+    var c = e.code, mod = e.ctrlKey || e.metaKey;
+    if (e.key === 'F12' ||
+        (mod && e.shiftKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC')) ||
+        (e.metaKey && e.altKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC' || c === 'KeyU')) ||
+        (mod && c === 'KeyU')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
+</script>
+<!-- yn-lock:end -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I deleted 90% of my harness (And It Got Better) — Philipp Schmid, Google DeepMind</title>
+<link rel="stylesheet" media="(prefers-color-scheme: light)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<link rel="stylesheet" media="(prefers-color-scheme: dark)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+  :root{
+    --bg:#fff; --surface:#f9fafb; --surface-2:#f2f4f6;
+    --text:#191f28; --text-sub:#4e5968; --text-mute:#8b95a1;
+    --line:#e5e8eb; --brand:#3182f6; --brand-soft:#e8f3ff;
+    --warn:#ff8a00; --warn-soft:#fff4e6;
+    --info:#00b8a9; --info-soft:#e4f8f6;
+    --ok:#03b26c; --ok-soft:#e5f8ef; --danger:#f04452; --danger-soft:#feeced;
+    /* 그림 범주색: 같은 대상(단계, 역할, 종류)은 문서 전체에서 같은 색 */
+    --c1:#c9e2ff; --c2:#ffe0b3; --c3:#c8f0d8; --c4:#f6d0f0; --c5:#fff1a8; --c6:#d9d4ff;
+    --radius:16px; --maxw:760px; --tocw:232px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#17171c; --surface:#1e1e24; --surface-2:#26262e;
+      --text:#eaeaef; --text-sub:#b0b8c1; --text-mute:#8b95a1;
+      --line:#2e2e38; --brand:#5b9dff; --brand-soft:#1b2a44;
+      --warn:#ffab4a; --warn-soft:#3a2a13;
+      --info:#4fd6c8; --info-soft:#123330;
+      --ok:#3fd68f; --ok-soft:#12301f; --danger:#ff6b76; --danger-soft:#3a1a1d;
+      --c1:#1f3d63; --c2:#5a3d12; --c3:#1c4a30; --c4:#4f2449; --c5:#4d4513; --c6:#352f66;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",
+      "Noto Sans KR","Segoe UI",Roboto,sans-serif;
+    font-size:17px; line-height:1.75; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px 96px}
+  a{color:var(--brand); text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ── 머리말 ─────────────────────────────────────────── */
+  header{padding:56px 0 28px; border-bottom:1px solid var(--line)}
+  header h1{margin:0 0 12px; font-size:34px; line-height:1.35; letter-spacing:-.03em}
+  .lede{margin:0 0 20px; font-size:18px; color:var(--text-sub)}
+  .meta{display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    font-size:14px; color:var(--text-mute)}
+  .meta .dot{opacity:.4}
+  .src-btn{display:inline-flex; align-items:center; gap:6px; margin-top:16px;
+    padding:10px 16px; border-radius:999px; background:var(--brand-soft);
+    color:var(--brand); font-size:14px; font-weight:600}
+  .src-btn:hover{text-decoration:none; filter:brightness(.97)}
+
+  /* ── 핵심 요약 ──────────────────────────────────────── */
+  .keypoints{margin:32px 0; padding:24px 26px; background:var(--surface);
+    border-radius:var(--radius)}
+  .keypoints h2{margin:0 0 14px; font-size:15px; font-weight:700; color:var(--brand);
+    letter-spacing:.02em}
+  .keypoints ol{margin:0; padding-left:20px}
+  .keypoints li{margin:8px 0; color:var(--text-sub)}
+  .keypoints li strong{color:var(--text)}
+
+  /* ── 목차 ──────────────────────────────────────────── */
+  /* 좁은 화면: 머리말 아래 상자. 넓은 화면(1100px+): 본문 오른쪽에 떠 있고,
+     지금 읽는 절이 파란색으로 표시돼요. */
+  nav.toc{margin:0 0 40px; padding:20px 24px; border:1px solid var(--line);
+    border-radius:var(--radius)}
+  nav.toc h2{margin:0 0 10px; font-size:14px; color:var(--text-mute); font-weight:600}
+  nav.toc ol{margin:0; padding-left:20px}
+  nav.toc li{margin:4px 0; font-size:15px}
+  nav.toc a{display:block; padding:3px 10px; margin-left:-10px; border-radius:8px;
+    color:var(--text-sub); line-height:1.5; transition:background .15s, color .15s}
+  nav.toc a:hover{text-decoration:none; color:var(--text)}
+  nav.toc a.active{color:var(--brand); font-weight:700; background:var(--brand-soft)}
+  @media (min-width:1100px){
+    .wrap{margin-left:max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2))}
+    nav.toc{position:fixed; z-index:20; top:72px; width:var(--tocw);
+      left:calc(max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2)) + var(--maxw) + 28px);
+      max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain;
+      margin:0; padding:14px 10px 14px 14px; background:var(--bg); scrollbar-width:thin}
+    nav.toc h2{margin-bottom:6px; font-size:13px}
+    nav.toc ol{list-style:none; padding:0}
+    nav.toc li{margin:1px 0; font-size:14px}
+    nav.toc a{margin-left:0; border-left:2px solid transparent; border-radius:0 8px 8px 0}
+    nav.toc a.active{border-left-color:var(--brand)}
+  }
+
+  /* ── 본문 ──────────────────────────────────────────── */
+  section{padding-top:16px; margin-bottom:44px; scroll-margin-top:24px}
+  section h2{margin:0 0 6px; font-size:25px; line-height:1.4; letter-spacing:-.02em}
+  section h3{margin:32px 0 6px; font-size:19px; letter-spacing:-.02em}
+  p{margin:14px 0}
+  ul,ol{padding-left:22px}
+  li{margin:6px 0}
+  strong{font-weight:700}
+
+  .stamp{display:inline-block; margin-bottom:14px; padding:3px 10px; border-radius:8px;
+    background:var(--surface-2); color:var(--text-mute);
+    font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums}
+  a.stamp:hover{background:var(--brand-soft); color:var(--brand); text-decoration:none}
+
+  :target{scroll-margin-top:24px}
+  li:target,.hit{background:var(--brand-soft); border-radius:8px; transition:background .6s}
+  .tail li.hit{padding-inline:8px; margin-inline:-8px}
+  /* 단어집·출처로 건너뛴 뒤 읽던 자리로 돌아가는 버튼 */
+  #jump-back{position:fixed; z-index:40; left:50%; transform:translateX(-50%);
+    bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+    padding:11px 18px; border:0; border-radius:999px; background:var(--brand); color:#fff;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer; touch-action:manipulation;
+    box-shadow:0 8px 24px rgba(0,0,0,.22)}
+
+  /* ── 그림 ──────────────────────────────────────────── */
+  figure{margin:28px 0}
+  figure img{width:100%; height:auto; display:block; border-radius:12px;
+    border:1px solid var(--line); background:var(--surface)}
+  figcaption{margin-top:10px; font-size:14px; color:var(--text-mute); line-height:1.6}
+  figcaption a{color:var(--text-mute); text-decoration:underline; text-underline-offset:3px}
+
+  /* ── 표 ────────────────────────────────────────────── */
+  .table-scroll{margin:26px 0; overflow-x:auto; -webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse; width:100%; min-width:460px; font-size:15.5px}
+  th,td{padding:13px 14px; text-align:left; border-bottom:1px solid var(--line);
+    vertical-align:top}
+  thead th{background:var(--surface); font-size:14px; color:var(--text-sub);
+    font-weight:700; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  /* 화면보다 긴 표: 머리글이 읽는 동안 화면 위에 따라붙어요 (스크립트가 복제해서 띄워요) */
+  .thead-float{position:fixed; z-index:30; top:env(safe-area-inset-top, 0px); overflow:hidden;
+    background:var(--bg); box-shadow:0 4px 10px -4px rgba(0,0,0,.25)}
+  .thead-float table{min-width:0; table-layout:fixed; margin:0}
+  .thead-float th{box-sizing:border-box}
+  td code{font-size:13.5px}
+
+  /* ── 용어 팝업 ─────────────────────────────────────── */
+  /* 탭·클릭하면 카드가 고정돼요. 마우스는 올리기만 해도 미리 보여요. */
+  .term{border-bottom:1.5px dotted var(--brand); color:inherit; cursor:pointer;
+    background:none; border-radius:2px}
+  .term:hover,.term.open{background:var(--brand-soft)}
+  .term:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
+  #tip{position:fixed; z-index:50; width:max-content; max-width:min(360px, calc(100vw - 24px));
+    padding:14px 16px; background:var(--bg); color:var(--text);
+    border:1px solid var(--line); border-radius:14px;
+    font-size:14.5px; line-height:1.65; letter-spacing:-.01em;
+    box-shadow:0 10px 32px rgba(0,0,0,.18); opacity:0; visibility:hidden;
+    transition:opacity .12s ease}
+  #tip.on{opacity:1; visibility:visible}
+  #tip .tt{display:block; font-weight:700; font-size:15.5px}
+  #tip .te{display:block; margin-bottom:6px; font-size:12.5px; color:var(--text-mute)}
+  #tip .go{display:inline-block; margin-top:8px; font-size:13px; font-weight:600}
+
+  /* ── 박스 두 종류 ───────────────────────────────────
+     .more — 영상에 없던 내용을 바깥 출처에서 가져온 것 (출처 링크 필수)
+     .note — 문서를 읽는 데 필요한 안내 (재구성 영상 등, 출처 없음) */
+  aside{margin:26px 0; padding:20px 22px; border-radius:var(--radius)}
+  aside .tag{display:block; margin-bottom:8px; font-size:13px; font-weight:700}
+  aside p{margin:8px 0}
+  aside p:last-child{margin-bottom:0}
+  aside .cite{font-size:13.5px; color:var(--text-sub)}
+  aside.more{background:var(--warn-soft)}
+  aside.more .tag{color:var(--warn)}
+  aside.note{background:var(--info-soft)}
+  aside.note .tag{color:var(--info)}
+  aside .table-scroll{margin:12px 0 0}
+  aside table{min-width:320px; font-size:14.5px}
+  aside th,aside td{padding:9px 12px}
+
+  /* ── 직접 그린 그림 ────────────────────────────────── */
+  figure.diagram{padding:20px; border:1px solid var(--line); border-radius:12px;
+    background:var(--surface); overflow-x:auto}
+  /* 글자 크기는 svg 에 두고 text 가 물려받아요. 그래야 text 의 font-size 속성이 이겨요. */
+  figure.diagram svg{display:block; width:100%; height:auto; min-width:460px;
+    color:var(--text); font-family:inherit; font-size:13px}
+  figure.diagram svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  figure.diagram svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:1.5}
+  figure.diagram svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  figure.diagram svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  figure.diagram svg text{fill:var(--text)}
+  figure.diagram svg text.sub{fill:var(--text-mute); font-size:11.5px}
+  figure.diagram svg text.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace; font-size:12px}
+  /* 범주색: .c1~.c6 은 칸·막대를 칠해요 */
+  svg .c1{fill:var(--c1)} svg .c2{fill:var(--c2)} svg .c3{fill:var(--c3)}
+  svg .c4{fill:var(--c4)} svg .c5{fill:var(--c5)} svg .c6{fill:var(--c6)}
+  svg .cell{stroke:var(--text-mute); stroke-width:1}
+  svg .ok{fill:var(--ok-soft); stroke:var(--ok); stroke-width:1.5}
+  svg .bad{fill:var(--danger-soft); stroke:var(--danger); stroke-width:1.5}
+  svg .ring{fill:none; stroke:var(--brand); stroke-width:2; stroke-dasharray:5 4}
+  svg .dim{opacity:.35}
+  svg .axis{stroke:var(--line); stroke-width:1}
+  svg marker path{fill:var(--text-mute); stroke:none}
+  svg .bar{fill:var(--brand)} svg .bar.alt{fill:var(--warn)}
+  figure.diagram pre.mermaid{margin:0; padding:0; border:0; background:none; text-align:center}
+
+  /* ── 직접 돌려 보기 (explore) ───────────────────────────
+     controls(버튼·슬라이더) · legend · stage(svg) · readout(현재 값·이벤트 로그) */
+  .explore{margin:28px 0; padding:18px; border:1px solid var(--line); border-radius:var(--radius);
+    background:var(--surface)}
+  .explore > .tag{display:block; margin-bottom:10px; font-size:13px; font-weight:700; color:var(--brand)}
+  .explore .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px}
+  .explore button{padding:8px 14px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); color:var(--text); font:inherit; font-size:14.5px; cursor:pointer;
+    touch-action:manipulation}
+  .explore button.primary{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600}
+  .explore button:disabled{opacity:.45; cursor:default}
+  .explore label{display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text-sub)}
+  .explore input[type=range]{width:min(220px, 60vw); accent-color:var(--brand)}
+  .explore output,.explore .val{font-variant-numeric:tabular-nums; font-weight:700; color:var(--text)}
+  .explore .legend{display:flex; flex-wrap:wrap; gap:6px 14px; margin:0 0 10px; font-size:13px; color:var(--text-sub)}
+  .explore .legend i{display:inline-block; width:12px; height:12px; margin-right:5px; border-radius:3px;
+    vertical-align:-1px; border:1px solid var(--text-mute)}
+  .explore .stage{display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:14px}
+  .explore .stage > *{min-width:0}
+  .explore svg{display:block; width:100%; height:auto; color:var(--text); font-family:inherit; font-size:13px}
+  .explore svg text{fill:var(--text)}
+  .explore svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  .explore svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:2}
+  .explore svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  .explore svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  .explore .readout{font-size:14px; color:var(--text-sub)}
+  .explore .events{max-height:220px; overflow:auto; margin:0; padding:10px 12px; list-style:none;
+    background:var(--bg); border:1px solid var(--line); border-radius:10px;
+    font-size:13px; line-height:1.55}
+  .explore .events li{margin:2px 0}
+  .explore .try{margin:14px 0 0; padding:12px 14px; background:var(--bg); border-radius:12px; font-size:15px}
+  .explore .try b{display:block; margin-bottom:4px; color:var(--brand); font-size:13px}
+  .explore .try ol{margin:0; padding-left:20px}
+  @media (max-width:640px){ .explore .stage{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ .explore *{transition:none!important; animation:none!important} }
+
+  /* ── 따라 하기 단계 · 체크리스트 ─────────────────────── */
+  ol.steps{list-style:none; counter-reset:step; padding:0; margin:20px 0}
+  ol.steps > li{counter-increment:step; position:relative; margin:0 0 14px; padding:14px 16px 14px 56px;
+    background:var(--surface); border-radius:12px}
+  ol.steps > li::before{content:counter(step); position:absolute; left:16px; top:14px; width:28px; height:28px;
+    border-radius:50%; background:var(--brand); color:#fff; font-weight:700; font-size:14px;
+    display:flex; align-items:center; justify-content:center}
+  ol.steps .done{display:block; margin-top:6px; font-size:14px; color:var(--text-mute)}
+  ol.steps .done::before{content:"확인 · "; font-weight:700; color:var(--info)}
+  ul.checklist{list-style:none; padding:0}
+  ul.checklist li{position:relative; padding-left:30px; margin:10px 0}
+  ul.checklist li::before{content:""; position:absolute; left:2px; top:6px; width:16px; height:16px;
+    border:2px solid var(--brand); border-radius:4px}
+
+  /* ── 단어집 ─────────────────────────────────────────── */
+  .g-filter{width:100%; margin:0 0 12px; padding:10px 14px; border:1px solid var(--line);
+    border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:15px}
+  dl.glossary{margin:0}
+  dl.glossary .g{padding:12px 4px; border-bottom:1px solid var(--line); scroll-margin-top:24px}
+  dl.glossary .g:target{background:var(--brand-soft); border-radius:8px; padding-inline:12px}
+  dl.glossary dt{font-weight:700}
+  dl.glossary dt .en{margin-left:8px; font-weight:400; font-size:13px; color:var(--text-mute)}
+  dl.glossary dd{margin:4px 0 0; font-size:15px; color:var(--text-sub)}
+
+  /* ── 인용 ──────────────────────────────────────────── */
+  blockquote{margin:24px 0; padding:4px 0 4px 18px; border-left:3px solid var(--line);
+    color:var(--text-sub)}
+  blockquote p{margin:6px 0}
+  blockquote cite{display:block; margin-top:8px; font-size:13.5px; color:var(--text-mute);
+    font-style:normal}
+
+  /* ── 코드 ──────────────────────────────────────────── */
+  code{padding:2px 6px; border-radius:6px; background:var(--surface-2);
+    font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,Consolas,monospace;
+    font-size:.88em}
+  pre{margin:22px 0; padding:18px 20px; border-radius:12px; background:var(--surface);
+    border:1px solid var(--line); overflow-x:auto; line-height:1.6}
+  pre code{padding:0; background:none; font-size:14px}
+  pre code.hljs{padding:0; background:none}
+
+  /* ── 꼬리말 ────────────────────────────────────────── */
+  .tail{margin-top:56px; padding-top:32px; border-top:1px solid var(--line)}
+  .tail h2{font-size:20px; margin:0 0 14px}
+  .tail + .tail{margin-top:40px}
+  .tail ol{padding-left:20px}
+  .tail li{margin:10px 0; font-size:15px; color:var(--text-sub); scroll-margin-top:24px}
+  footer{margin-top:48px; padding-top:24px; border-top:1px solid var(--line);
+    font-size:13.5px; color:var(--text-mute)}
+
+  @media (max-width:640px){
+    body{font-size:16px}
+    header{padding-top:36px}
+    header h1{font-size:27px}
+    section h2{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>I deleted 90% of my harness (And It Got Better) — Philipp Schmid, Google DeepMind</h1>
+  <p class="lede">도구를 bash 하나로 줄였더니 점수는 그대로, 토큰과 비용은 줄었어요</p>
+  <div class="meta">
+    <span>AI Engineer</span><span class="dot">·</span>
+    <span>영상 15:59</span><span class="dot">·</span>
+    <span>읽는 데 약 16분</span>
+  </div>
+  <a class="src-btn" href="https://www.youtube.com/watch?v=AnUH-wLTizU" target="_blank" rel="noopener">
+    원본 영상 보러 가기 →
+  </a>
+</header>
+
+<div class="keypoints">
+  <h2>핵심만 먼저</h2>
+  <ol>
+    <li><span class="term" data-term="사후 학습" data-en="Post-training" data-desc="미리 학습한 모델을 특정 일에 맞게 더 가르치는 단계예요. 에이전트 일에서는 과제를 풀게 하고, 결과 점수(보상)로 모델을 고쳐요." data-g="2">사후 학습</span>에서 아무도 도구를 골라 주지 않아요. 같은 수정을 파일 도구로 하면 10턴, bash 스크립트 하나로 하면 2턴이에요.</li>
+    <li>발표자는 <span class="term" data-term="하네스" data-en="Harness" data-desc="모델 바깥에서 도구, 시스템 프롬프트, 실행 환경을 붙여 에이전트로 일하게 만드는 틀이에요. Claude Code나 Pi 같은 코딩 에이전트 프로그램이 여기에 해당해요." data-g="1">하네스</span>를 네 번 다시 지었고, 마지막엔 bash 하나와 이미지 뷰어만 남겼어요. 백그라운드 실행, 서브에이전트, 계획과 메모리는 bash 명령과 파일이 맡아요. 시스템 프롬프트는 574토큰이에요.</li>
+    <li>과제 350여 개에서 하네스 넷의 점수는 6점 안이었지만, 토큰은 39%까지 달랐어요. bash + 이미지 도구가 과제당 $2.33으로 가장 쌌어요.</li>
+    <li>좋은 모델일수록 bash 한 번에 명령을 더 엮어요. Gemini 4 Carbon은 2.2~3.7개, 3.5 Flash는 1.3~1.8개였고, Carbon만 bash로 토큰이 1.4~3.0배 줄었어요.</li>
+    <li>모델은 하네스를 계속 먹어 가요. 새 모델이 나오면 한 층을 지우고 평가를 돌리고, 정확도와 함께 풀어 낸 과제당 토큰을 재요.</li>
+  </ol>
+</div>
+
+<nav class="toc">
+  <h2>목차</h2>
+  <ol>
+    <li><a href="#s1">모델은 에이전트 일을 어떻게 배우나: 같은 보상으로 가는 두 길</a></li>
+    <li><a href="#s2">하네스를 bash 하나로 다시 짓기</a></li>
+    <li><a href="#s3">점수는 같고 토큰은 달랐어요</a></li>
+    <li><a href="#s4">데모: 좋은 모델일수록 명령을 엮어요</a></li>
+    <li><a href="#s5">결론: 재야 할 건 과제당 토큰, 다음은 코드를 돌리는 도구</a></li>
+    <li><a href="#corrections">자막 표기 바로잡기</a></li>
+    <li><a href="#glossary">이 글에 나온 용어</a></li>
+    <li><a href="#sources">참고한 곳</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="s1">
+  <a class="stamp" href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=95s" target="_blank" rel="noopener">01:35</a>
+  <h2>모델은 에이전트 일을 어떻게 배우나: 같은 보상으로 가는 두 길</h2>
+<p>발표자는 Google DeepMind의 Philipp Schmid예요. 2026년 11월 AI(Artificial Intelligence) Engineer Code Summit에서 한 발표인데, 앞부분 1분 반은 Gemini 4 Carbon 출시 같은 회사 소식이라 이 노트는 하네스 이야기부터 정리했어요. 하네스는 모델 바깥에서 도구, 시스템 프롬프트, 실행 환경을 붙여 에이전트로 만들어 주는 틀이에요.</p>
+<p>먼저 모델이 에이전트 일을 어떻게 잘하게 되는지부터 봐요. 사후 학습에서는 모델에게 과제(저장소와 이슈 하나)를 주고, 모델은 <code>bash</code>, <code>read</code>, <code>edit</code>, <code>search</code> 같은 도구 중 하나를 골라 불러요. 샌드박스가 그 호출을 실행해 결과를 돌려주고, 일이 끝나면 <span class="term" data-term="검증기" data-en="Verifier" data-desc="모델이 낸 결과가 맞는지 판정하는 장치예요. 코딩 과제라면 테스트가 통과하는지 보고 점수를 줘요." data-g="3">검증기</span>가 테스트 통과 여부로 점수를 매겨요. 그 점수로 모델을 고쳐요.</p>
+<figure>
+  <img src="assets/frame-0142.webp" alt="How do models get this good at agentic work? 슬라이드. Task → Model(bash, read, edit, search) → Sandbox → Verifier로 이어지고, Verifier에서 Model로 reward updates the model 점선이 돌아가는 그림">
+  <figcaption>
+    아래 문장이 핵심이에요. 어떤 도구를 고르라고 아무도 알려 주지 않고, 보상까지 간 길이 강화돼요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=102s" target="_blank" rel="noopener">영상 01:42에서 보기</a>
+  </figcaption>
+</figure>
+<p>그래서 같은 과제를 푸는 길이 여러 개 생겨요. 슬라이드의 예는 "<code>charge_customer</code>의 <code>amount</code>를 <code>amount_cents</code>로 바꾸고 호출하는 곳을 모두 고쳐라"예요.</p>
+<ul>
+  <li><b>A: 파일 도구 길</b> — <code>grep</code>으로 찾고, 파일 셋을 하나씩 <code>read</code>하고, 네 파일을 하나씩 <code>edit</code>한 뒤 검사를 돌려요. 10턴이 걸리고, <span class="term" data-term="턴" data-en="Turn" data-desc="모델이 한 번 응답하는 단위예요. 턴마다 앞의 대화 전체를 다시 보내서, 턴이 늘면 입력 토큰이 빠르게 불어나요." data-g="4">턴</span>마다 앞의 대화를 다시 보내서 입력 토큰이 약 6만 개예요.</li>
+  <li><b>B: bash 길</b> — 첫 턴에 파이썬 스크립트 하나로 네 파일을 한꺼번에 고치고 <code>ruff</code>, <code>pyright</code>, <code>pytest</code>까지 돌려요. 둘째 턴은 답이에요. 입력 토큰은 약 7천 개예요.</li>
+</ul>
+<figure>
+  <img src="assets/frame-0210.webp" alt="Two paths to the same reward 슬라이드. 왼쪽 Path A · file tools · 10 turns에 grep, read 세 번, edit 네 번, bash 검사, final answer가 나열되고 ≈ 60k input tokens, 오른쪽 Path B · bash · 2 turns에 python3 히어독 스크립트와 ≈ 7k input tokens">
+  <figcaption>
+    두 길 모두 검사를 통과해요. 차이는 턴 수와 토큰이고, 발표자는 약 10배 차이라고 말해요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=130s" target="_blank" rel="noopener">영상 02:10에서 보기</a>
+  </figcaption>
+</figure>
+<p>슬라이드 아래에는 '예시용이고 토큰 수는 턴마다 입력을 어림한 값'이라고 적혀 있어요. 실제로 잰 숫자는 3절과 4절에 나와요.</p>
+</section>
+
+<section id="s2">
+  <a class="stamp" href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=172s" target="_blank" rel="noopener">02:52</a>
+  <h2>하네스를 bash 하나로 다시 짓기</h2>
+<p>발표자는 6개월쯤마다 코딩 에이전트 하네스를 처음부터 다시 짜요. 그때마다 '같은 일을 하는 데 하네스가 얼마나 필요한가, 무엇이 이제 모델에게 짐인가'를 물어요. 출발점은 2025년의 코딩 에이전트예요. 도구가 10~20개였고, 파일 편집·계획·할 일 목록을 맡는 도구가 따로 있었어요. 시스템 프롬프트에는 무엇을 하고 하지 말지 적은 규칙이 많았어요.</p>
+<figure>
+  <img src="assets/frame-0322.webp" alt="A coding agent in 2025: ~16 tools and the rules to use them 슬라이드. 왼쪽에 Task, Bash, BashOutput, KillBash, Glob, Grep, LS, Read, Edit, MultiEdit, Write, NotebookEdit, WebFetch, WebSearch, TodoWrite, ExitPlanMode 16칸, 오른쪽에 You MUST avoid using search commands like find and grep 같은 시스템 프롬프트 규칙 네 줄">
+  <figcaption>
+    오른쪽 규칙이 도구를 쓰게 만드는 장치예요. find·grep·cat 대신 전용 도구를 쓰라고 대문자 <code>MUST</code>로 못 박아요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=202s" target="_blank" rel="noopener">영상 03:22에서 보기</a>
+  </figcaption>
+</figure>
+<p>발표자의 실험은 네 번의 재구성으로 이어졌어요. 재구성할 때마다 모델이 하네스의 한 층을 '먹어 치웠다'는 게 슬라이드 제목이에요.</p>
+<figure>
+  <img src="assets/frame-0337.webp" alt="Four rebuilds: each time the model ate another layer 슬라이드. Feb 2025 4 fixed steps Workflow, Oct 2025 10+ tools plus MCP servers ReAct agents, Dec 2025 ~10 tools Coding agent, Aug 2026 1 tool 1-tool agent와 각 칸 아래 Model ate 줄">
+  <figcaption>
+    맨 아래 Model ate 줄을 따라 읽으면 돼요. 정해진 순서, 계획과 할 일 목록, 파일·검색 도구가 차례로 모델 몫이 됐어요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=217s" target="_blank" rel="noopener">영상 03:37에서 보기</a>
+  </figcaption>
+</figure>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>시기</th><th>형태</th><th>도구</th><th>모델이 가져간 것</th></tr></thead>
+    <tbody>
+      <tr><td>2025년 2월</td><td>워크플로(질문 → 검색 → 되짚기 → 답)</td><td>정해진 4단계</td><td>—</td></tr>
+      <tr><td>2025년 10월</td><td>ReAct 에이전트</td><td>계획·할 일 목록을 포함한 10개 이상 + MCP(Model Context Protocol) 서버 6개, 도구 정의만 4만 7천 토큰</td><td>정해진 순서</td></tr>
+      <tr><td>2025년 12월</td><td>코딩 에이전트</td><td>읽기·편집·검색·실행 도구 약 10개</td><td>계획, 할 일 목록, 검색</td></tr>
+      <tr><td>2026년 8월</td><td>도구 하나짜리 에이전트</td><td><code>bash</code> + 이미지 뷰어, 첫 턴 600토큰 미만</td><td>파일·검색 도구</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>2025년 2월 단계를 발표자는 RAG(Retrieval-Augmented Generation) 애플리케이션이 유행하던 때라고 불러요. 아직 에이전트가 아니라 계획, 검색, 되짚기, 답 생성을 코드가 정한 순서대로 도는 워크플로였어요.</p>
+
+<h3>도구는 bash 하나</h3>
+<p>마지막 실험에서는 에이전트에게 도구를 <code>bash</code> 하나만 줬어요. 결과가 꽤 놀라웠다고 해요. 읽기, 검색, 편집, 테스트가 전부 명령 하나로 바뀌어요. 슬라이드 오른쪽이 도구 정의 전체예요.</p>
+<figure>
+  <img src="assets/frame-0422.webp" alt="A 1-tool agent: a computer instead of a toolbox 슬라이드. Prompt → Model → bash the only tool → Computer(cat·sed, rg, python, git, pytest, curl, other agents) 흐름도와 오른쪽 검은 상자의 bash 도구 정의">
+  <figcaption>
+    오른쪽 상자의 description 문단이 이 도구의 설계 전부예요. Computer 상자에 other agents가 있는 것도 눈여겨봐요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=262s" target="_blank" rel="noopener">영상 04:22에서 보기</a>
+  </figcaption>
+</figure>
+<ul>
+  <li><b>깨끗한 <span class="term" data-term="서브셸" data-en="Subshell" data-desc="명령을 돌리려고 새로 띄운 셸이에요. 호출마다 새 서브셸을 쓰면 앞 명령이 바꾼 상태(변수, 현재 폴더)가 다음 호출에 섞이지 않아요." data-g="5">서브셸</span></b> — 호출마다 작업 폴더에서 새로 시작하는 서브셸에서 돌아요. 앞 호출의 상태가 섞이지 않아요.</li>
+  <li><b>인자 셋</b> — 실행할 <code>command</code>, 사용자에게 보여 줄 짧은 <code>description</code>, 그리고 <code>async_after_ms</code>(기본 120,000ms)예요. 앞의 둘이 필수예요.</li>
+  <li><b>오래 걸리면 백그라운드로</b> — 120초가 지나도 안 끝나면 명령을 백그라운드로 옮기고, 호출은 프로세스 번호(pid)와 로그 파일 경로를 돌려주며 끝나요. 모델은 나중에 <code>tail</code>로 로그를 보고 <code>kill</code>로 멈춰요. 발표자는 웹 개발처럼 서버를 띄워 두는 일에 특히 쓸모 있다고 해요.</li>
+  <li><b>출력은 앞뒤만</b> — 앞 400줄과 뒤 400줄만 돌려주고, 전체 출력은 파일로 남겨요.</li>
+</ul>
+<figure>
+  <img src="assets/frame-0507.webp" alt="Subagents, background work, memory: bash and files 슬라이드. Long-running work(pnpm build가 120초 뒤 백그라운드로, tail -n 20 로그), Subagents(ga run Review src/auth for race conditions 결과를 notes/review.md로 저장), Plans and memory(cat으로 notes/plan.md에 덧붙인 체크리스트) 세 터미널">
+  <figcaption>
+    따로 도구를 만들던 세 가지가 bash 명령과 파일로 바뀌었어요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=307s" target="_blank" rel="noopener">영상 05:07에서 보기</a>
+  </figcaption>
+</figure>
+<p>이 도구 하나로 에이전트가 쓰던 기능이 다 돼요.</p>
+<ul>
+  <li><b>오래 걸리는 일</b> — 앞에서 시작한 명령이 백그라운드로 넘어가고, 모델은 쌓이는 로그 파일을 읽어요.</li>
+  <li><b>서브에이전트</b> — 에이전트 자체가 CLI(Command-Line Interface)라면 bash로 자기를 다시 부를 수 있어요. 화면의 <code>ga run "…" &gt; notes/review.md</code>처럼요. 서브에이전트 도구를 따로 만들 필요가 없어요.</li>
+  <li><b>계획과 메모리</b> — 파일 시스템이 있으니 계획 도구나 메모리 도구도 필요 없어요. 모델이 <code>notes/plan.md</code>에 체크리스트를 쓰고 읽으며 자기 일을 추적해요.</li>
+</ul>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>발표자는 같은 실험을 블로그 글 「How Foundational Models Became Superhuman in Bash」(2026년 9월 1일)로도 썼어요. 글에서는 <code>bash</code>와 미디어 뷰어만 남기고 나머지 도구를 모두 뺐더니 과제 완료율이 같은 범위에 머물렀다고 해요. 다만 원자 단위 도구가 해 주던 보호를 이제 하네스가 맡아야 한다며 넷을 꼽아요. 큰 출력을 자르고 좁혀 달라는 법을 알려 주는 출력 관리, 종료 코드·걸린 시간·타임아웃 여부를 돌려주는 진단, 경로·네트워크·위험한 동작을 모델 밖에서 막는 격리와 정책, 턴을 막지 않고 긴 명령을 시작·확인·중단하는 비동기 프로세스예요. 발표의 bash 도구 정의가 이 넷을 그대로 담고 있어요. 글에는 토큰이나 점수 같은 숫자는 없어요.</p>
+  <p class="cite">출처: <a href="https://www.philschmid.de/superhuman-bash" target="_blank" rel="noopener">philschmid.de — How Foundational Models Became Superhuman in Bash</a></p>
+</aside>
+
+<h3>시스템 프롬프트도 짧게</h3>
+<p>도구와 함께 시스템 프롬프트도 줄었어요. 아래 슬라이드의 점 하나가 약 100토큰이에요. 사용자가 프롬프트를 보내기 전에 모델이 먼저 읽는 양이에요.</p>
+<figure>
+  <img src="assets/frame-0547.webp" alt="Every dot is 100 tokens the model reads before your prompt 슬라이드. Coding agent mid-2025 16 tools 12.4k, Open-source coding agent 2026 8 tools 8.5k, Vendor coding CLI 2026 5 tools 3.0k, Minimal coding agent 2026 4 tools 1.0k, 1-tool agent 2026 mine bash + image viewer 574">
+  <figcaption>
+    맨 위 2025년 중반 코딩 에이전트는 매 요청에 1만 2천 토큰을 실었고, 발표자의 도구 하나짜리 에이전트는 574토큰이에요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=347s" target="_blank" rel="noopener">영상 05:47에서 보기</a>
+  </figcaption>
+</figure>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>하네스</th><th>도구 수</th><th>요청마다 먼저 싣는 토큰</th></tr></thead>
+    <tbody>
+      <tr><td>코딩 에이전트(2025년 중반)</td><td>16</td><td>12,400</td></tr>
+      <tr><td>오픈소스 코딩 에이전트(2026)</td><td>8</td><td>8,500</td></tr>
+      <tr><td>회사 코딩 CLI(2026, 자기 모델에 맞춘 프롬프트)</td><td>5</td><td>3,000</td></tr>
+      <tr><td>최소 코딩 에이전트(2026)</td><td>4</td><td>1,000</td></tr>
+      <tr><td>발표자의 도구 하나짜리 에이전트(2026)</td><td>bash + 이미지 뷰어</td><td>574</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>슬라이드 아래 주석에 따르면 시스템 프롬프트와 도구 정의를 합친 값이고, 공개된 프롬프트와 직접 설치해서 잰 숫자예요. 발표자의 질문은 도구 때와 같아요. 예전에 시스템 프롬프트에 적던 설명 중 무엇이 이제 모델 안에 들어가 있느냐예요.</p>
+</section>
+
+<section id="s3">
+  <a class="stamp" href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=378s" target="_blank" rel="noopener">06:18</a>
+  <h2>점수는 같고 토큰은 달랐어요</h2>
+<p>하네스가 얼마나 돕고 얼마나 방해하는지 보려고, 발표자는 여러 하네스와 여러 도구 조합으로 평가를 많이 돌렸어요. 첫 예는 <code>DeepSWE</code> 평가의 과제 하나를 Gemini 4 Carbon으로 푼 기록이에요. 기존 코딩 에이전트 도구(read, write, search, grep 등 8개)를 줄 때와 <code>bash</code> 하나만 줄 때를 비교했어요.</p>
+<figure>
+  <img src="assets/frame-0633.webp" alt="Same model, same task: 47 model calls or 18 슬라이드. aiomonitor에 스냅숏 기능을 더하라는 과제, 위 8 structured tools 47 calls 4.2M tokens 줄은 앞부분 파란 read 기둥 뒤로 주황 edit 칸이 한 줄로 길게 늘어서고, 아래 bash only 18 calls 1.7M tokens 줄은 훨씬 짧은 그림">
+  <figcaption>
+    한 열이 모델 호출 한 번이에요. 위쪽 가운데의 긴 주황 줄이 한 턴에 편집 하나씩 하는 구간이에요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=393s" target="_blank" rel="noopener">영상 06:33에서 보기</a>
+  </figcaption>
+</figure>
+<p>두 실행 모두 과제를 통과했어요. 그런데 구조화된 도구 쪽은 모델 호출 47번에 420만 토큰, bash 쪽은 18번에 170만 토큰이었어요. 발표자가 짚은 건 모양이에요. 처음에 파일을 읽을 때는 두 쪽 다 여러 개를 동시에 읽어요. 코드를 고치기 시작하면 구조화된 도구 쪽은 한 턴에 편집 하나씩만 해서, 시간과 토큰이 그만큼 들어요.</p>
+
+<h3>350개 과제, 하네스 넷</h3>
+<p>더 넓게 보려고 발표자는 코딩, 지식 업무, 터미널 명령에 걸친 자기 평가 세트 약 350개 과제를 Gemini 4 Argon으로 하네스 넷에 돌렸어요. bash만 준 하네스, bash에 이미지 보기 도구 <code>view_media</code>를 더한 하네스, 파일 도구를 구조화해 준 하네스 둘이에요. <code>view_media</code>를 넣은 까닭은 이미지예요. bash로 <code>cat screenshot.png</code>를 하면 바이너리가 컨텍스트를 채울 뿐 모델은 그림을 못 봐요.</p>
+<figure>
+  <img src="assets/frame-0718.webp" alt="Scores land within 6 points. Tokens differ by 39%. 슬라이드. Harness, Tools, Score, Tokens/task, Tokens vs base, Cache hit, $/task 열의 네 줄 표">
+  <figcaption>
+    왼쪽 Score 열만 보면 고를 이유가 없어요. 오른쪽 세 열에서 차이가 나요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=438s" target="_blank" rel="noopener">영상 07:18에서 보기</a>
+  </figcaption>
+</figure>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>하네스</th><th>도구</th><th>점수</th><th>과제당 토큰</th><th>기준 대비</th><th>캐시 적중률</th><th>과제당 비용</th></tr></thead>
+    <tbody>
+      <tr><td>Bash + media (기준)</td><td>bash, view_media</td><td>72.7%</td><td>3.82M</td><td>1.0배</td><td>89%</td><td>$2.33</td></tr>
+      <tr><td>Bash only</td><td>bash</td><td>74.9%</td><td>5.30M</td><td>1.39배</td><td>72%</td><td>$5.33</td></tr>
+      <tr><td>Structured tools A</td><td>파일 도구 8개</td><td>69.4%</td><td>5.19M</td><td>1.36배</td><td>76%</td><td>$4.68</td></tr>
+      <tr><td>Structured tools B</td><td>파일 도구 7개</td><td>72.7%</td><td>5.01M</td><td>1.31배</td><td>84%</td><td>$3.01</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>점수는 69.4%에서 74.9% 사이로, 6점 안에 모여요. 발표자는 과제마다 한 번씩만 돌려서 이 정도 차이는 잡음일 수 있고, 하네스마다 몇 번 더 돌려 봐야 한다고 해요. 점수만 보는 평가였다면 어느 하네스를 골라도 상관없다는 결론이 났을 거예요.</p>
+<p>토큰과 비용 열을 보면 달라져요. Bash + media가 과제당 토큰이 가장 적고 <span class="term" data-term="캐시 적중률" data-en="Cache hit rate" data-desc="보낸 입력 중 앞서 보낸 것과 같아서 캐시에서 싸게 읽은 비율이에요. 높을수록 같은 양의 토큰이라도 비용이 덜 들어요." data-g="7">캐시 적중률</span>이 89%로 가장 높아서, 더 복잡한 하네스보다 과제당 비용이 거의 절반이에요($2.33 대 $4.68). 다만 표에서 <code>view_media</code> 없이 bash만 준 하네스는 토큰이 가장 많고 비용도 $5.33으로 가장 비쌌어요. 발표자가 '그냥 bash만 쓰면 토큰이 준다'고 말한 건 이미지 도구를 함께 준 기준 하네스 이야기예요. bash만 준 쪽이 왜 비쌌는지는 발표에서 설명하지 않아요.</p>
+</section>
+
+<section id="s4">
+  <a class="stamp" href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=551s" target="_blank" rel="noopener">09:11</a>
+  <h2>데모: 좋은 모델일수록 명령을 엮어요</h2>
+<p>발표자는 Pi 하네스로 데모를 준비했어요. Pi는 에이전트에게 줄 도구를 쉽게 정할 수 있는 하네스예요. 같은 프롬프트(<code>billing-service</code>에서 <code>charge_customer</code>의 <code>amount</code> 인자를 <code>amount_cents</code>로 바꾸고 호출하는 곳과 테스트를 모두 고치기)를 네 갈래로 돌렸어요. 약 6개월 전에 나온 Gemini 3.5 Flash와 Gemini 4 Carbon에 각각 Pi의 기본 도구를 줄 때와 bash만 줄 때예요. 시간 관계상 녹화해 두고 빨리 감기로 보여 줬어요.</p>
+<figure>
+  <img src="assets/frame-0951.webp" alt="Pi 데모 화면. 왼쪽 터미널에 pi --model google/gemini-3.5-flash --thinking medium --tools bash 명령과 실행 기록, 오른쪽 billing-service 패널에 네 갈래의 model calls, tool calls, tokens 막대와 PASS 표시, 아래 3.5 Flash bash only 궤적">
+  <figcaption>
+    오른쪽 위 네 줄이 결과 요약이에요. 3.5 Flash는 두 줄이 거의 같고, 4 Carbon은 bash 쪽이 훨씬 짧아요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=591s" target="_blank" rel="noopener">영상 09:51에서 보기</a>
+  </figcaption>
+</figure>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>갈래</th><th>모델 호출</th><th>도구 호출</th><th>토큰</th><th>결과</th></tr></thead>
+    <tbody>
+      <tr><td>3.5 Flash · 기본 도구</td><td>22</td><td>21</td><td>113.7k</td><td>통과</td></tr>
+      <tr><td>3.5 Flash · bash만</td><td>22</td><td>21</td><td>112.7k</td><td>통과</td></tr>
+      <tr><td>4 Carbon · 기본 도구</td><td>10</td><td>19</td><td>65.3k</td><td>통과</td></tr>
+      <tr><td>4 Carbon · bash만</td><td>7</td><td>6</td><td>28.9k</td><td>통과</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>3.5 Flash는 도구를 바꿔도 모델 호출, 도구 호출, 토큰이 거의 같았어요. 궤적을 보면 bash만 줄 때도 <code>cat</code>으로 파일을 하나씩 읽고, 파일마다 인라인 파이썬 스크립트로 하나씩 고치고, Git 명령을 돌려요. 기본 도구를 줄 때도 <code>read</code>, <code>edit</code>, Git 순서로 똑같이 해요. Carbon은 기본 도구로도 일을 동시에 처리해서 호출이 줄었고, bash만 주자 더 줄었어요. 모델이 파이썬 스크립트 하나를 써서 모든 수정을 한 번에 끝내요.</p>
+<figure>
+  <img src="assets/frame-1101.webp" alt="4 Carbon bash only 갈래의 실행 화면. 오른쪽 궤적이 rg와 find, head, python3 히어독 스크립트, git status, git status와 ls, ruff check와 pyright, answer 일곱 줄">
+  <figcaption>
+    궤적이 일곱 줄이에요. 셋째 줄의 python3 스크립트 하나가 파일 네 개를 다 고쳐요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=661s" target="_blank" rel="noopener">영상 11:01에서 보기</a>
+  </figcaption>
+</figure>
+
+<h3>좋은 모델일수록 한 번에 엮어요</h3>
+<p>발표자는 과제 여섯 개로 같은 비교를 더 했어요. 모델이 좋아질수록, 추론과 능력이 늘수록 bash 한 번에 명령을 더 많이 엮는다는 게 결론이에요.</p>
+<figure>
+  <img src="assets/frame-1121.webp" alt="How bash pays off with 4 Carbon 슬라이드. 3.5 Flash와 4 Carbon 표 두 개(Rename a parameter, Rebrand 42 docs, Bisect a flaky test, Top 5xx in logs, Roll up 59 CSVs, Incident report의 model calls, tokens, gain)와 아래 큰 숫자 1.4–3.0×, 0.95–1.7×, 2.2–3.7">
+  <figcaption>
+    아래 세 숫자가 요약이에요. 초록이 Carbon의 토큰 절감, 파랑이 3.5 Flash의 절감, 보라가 bash 한 번에 엮은 명령 수예요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=681s" target="_blank" rel="noopener">영상 11:21에서 보기</a>
+  </figcaption>
+</figure>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>과제</th><th>3.5 Flash 토큰(기본 → bash)</th><th>배수</th><th>4 Carbon 토큰(기본 → bash)</th><th>배수</th></tr></thead>
+    <tbody>
+      <tr><td>인자 이름 바꾸기</td><td>114k → 113k</td><td>1.0배</td><td>65.3k → 21.5k</td><td>3.0배</td></tr>
+      <tr><td>문서 42개 리브랜딩</td><td>40.7k → 43.0k</td><td>0.95배</td><td>47.4k → 26.0k</td><td>1.8배</td></tr>
+      <tr><td>가끔 실패하는 테스트 원인 좁히기</td><td>107k → 101k</td><td>1.1배</td><td>42.9k → 27.7k</td><td>1.5배</td></tr>
+      <tr><td>로그에서 5xx 상위 찾기</td><td>254k → 206k</td><td>1.2배</td><td>94.9k → 66.6k</td><td>1.4배</td></tr>
+      <tr><td>CSV(Comma-Separated Values) 59개 합치기</td><td>44.1k → 26.6k</td><td>1.7배</td><td>21.2k → 12.0k</td><td>1.8배</td></tr>
+      <tr><td>장애 보고서</td><td>751k → 501k</td><td>1.5배</td><td>333k → 164k</td><td>2.0배</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Carbon은 bash를 줄 때 토큰이 1.4~3.0배 줄었어요. 3.5 Flash는 이름 바꾸기, 리브랜딩, 테스트 좁히기에서 거의 1배였고 데이터를 다루는 과제에서만 최대 1.7배였어요. bash 한 번에 엮은 명령은 Carbon이 2.2~3.7개, 3.5 Flash가 1.3~1.8개예요.</p>
+<p>같은 이름 바꾸기 과제를 나란히 놓으면 차이가 보여요. Carbon의 기본 도구 쪽은 모델 호출 5번 동안 도구를 15번 불러요. 검색하고, 파일마다 읽고, 파일마다 한 번씩 고치고, 검사를 돌려요. 턴 2~4에서는 몇 개를 동시에 하지만 그래도 파일 하나에 호출 하나예요. bash 쪽은 모델 호출 한 번에 <span class="term" data-term="히어독" data-en="Heredoc" data-desc="셸에서 &lt;&lt;&#x27;EOF&#x27; … EOF처럼 여러 줄 글을 명령의 입력으로 바로 넘기는 문법이에요. 파이썬 스크립트를 파일로 저장하지 않고 한 번에 실행할 때 써요." data-g="6">히어독</span>으로 파이썬 스크립트를 넘겨 네 파일을 모두 고치고, <code>git diff</code>와 검사까지 돌려요.</p>
+<figure>
+  <img src="assets/frame-1151.webp" alt="Default tools: a call per file. Bash: one program. 슬라이드. 왼쪽 gemini-4-carbon default tools 모델 호출 1–5의 rg, find, read 여러 번, edit 네 번, ruff·pyright·pytest, 오른쪽 bash only 모델 호출 3의 replace_in_file 함수를 정의한 python3 스크립트">
+  <figcaption>
+    둘 다 데모에서 그대로 녹화한 기록이에요. 왼쪽 15번의 도구 호출이 오른쪽에서는 프로그램 하나가 돼요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=711s" target="_blank" rel="noopener">영상 11:51에서 보기</a>
+  </figcaption>
+</figure>
+<p>도구를 bash 하나로 같게 두고 모델만 바꿔도 마찬가지예요. 3.5 Flash는 bash를 한 번에 한 가지 일에만 써요. 읽는 턴 따로, 쓰는 턴 따로예요. 그래서 3.5 Flash에게는 읽기·쓰기·편집·bash 도구를 다 주든 bash만 주든 별 차이가 없어요. Carbon은 파일을 다 읽지 않고 <code>rg</code>(ripgrep)로 고칠 곳을 바로 찾은 뒤, 인라인 파이썬 스크립트 하나로 모든 수정을 해요.</p>
+<figure>
+  <img src="assets/frame-1221.webp" alt="Same tool, same task: 4 Carbon chains, 3.5 Flash steps 슬라이드. 왼쪽 gemini-3.5-flash bash only 22 model calls 112.7k tokens 궤적, 오른쪽 gemini-4-carbon bash only 7 model calls 28.9k tokens 궤적">
+  <figcaption>
+    아래 줄이 요약이에요. 3.5 Flash는 bash 21번에 명령 31개(한 번에 1.5개), Carbon은 bash 6번에 명령 13개(한 번에 2.2개)예요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=741s" target="_blank" rel="noopener">영상 12:21에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Pi는 지금 GitHub의 <code>earendil-works/pi</code> 저장소에 있어요(예전 주소 <code>badlogic/pi-mono</code>에서 넘어가요). README는 스스로를 '작고 확장할 수 있는, 내 것으로 만들어 쓰는 에이전트 하네스'라고 소개하고, MIT(Massachusetts Institute of Technology) 라이선스예요. 기본 도구는 <code>read</code>, <code>bash</code>, <code>edit</code>, <code>write</code> 넷이고, <code>--tools</code> 옵션이 기본 목록을 쉼표로 적은 허용 목록으로 바꿔요. 데모 화면의 <code>pi --model google/gemini-3.5-flash --thinking medium --tools bash</code>가 'bash만' 갈래를 만든 방법이에요. 서브에이전트와 계획 모드는 일부러 넣지 않았다고 하고, 파일·프로세스·네트워크 접근을 막는 권한 시스템은 없어서 실행한 사용자의 권한으로 돈다고 적혀 있어요.</p>
+  <p class="cite">출처: <a href="https://github.com/earendil-works/pi" target="_blank" rel="noopener">earendil-works/pi — GitHub 저장소</a>, <a href="https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/cli.md" target="_blank" rel="noopener">Pi CLI 문서</a></p>
+</aside>
+</section>
+
+<section id="s5">
+  <a class="stamp" href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=790s" target="_blank" rel="noopener">13:10</a>
+  <h2>결론: 재야 할 건 과제당 토큰, 다음은 코드를 돌리는 도구</h2>
+<p>발표자의 결론은 슬라이드 제목 그대로예요. 모델은 하네스를 계속 먹어 갈 것이고, 2027년은 풀어 낸 과제 하나에 토큰이 얼마나 드느냐가 중요해질 거래요.</p>
+<figure>
+  <img src="assets/frame-1312.webp" alt="Models will keep eating the harness. 2027 is about tokens per solved task. 슬라이드. 초록 −34% tokens per task from a better model(same bash-only harness, Argon to Carbon), 주황 +39% tokens per task from the harness alone(same model, heaviest vs leanest harness)">
+  <figcaption>
+    두 숫자가 같은 크기라는 게 요점이에요. 모델을 한 세대 올려 아낀 만큼을 하네스 하나가 도로 쓸 수 있어요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=792s" target="_blank" rel="noopener">영상 13:12에서 보기</a>
+  </figcaption>
+</figure>
+<ul>
+  <li><b>−34%</b> — 같은 bash 하네스에서 모델만 Argon에서 Carbon으로 바꾸자 과제당 토큰이 34% 줄었어요. 좋은 모델일수록 과제당 토큰이 적게 들고, 그만큼 더 많이 쓸 수 있어요.</li>
+  <li><b>+39%</b> — 같은 모델에서 가장 무거운 하네스와 가장 가벼운 하네스의 차이예요. 3절 표의 '기준 대비 1.39배'예요.</li>
+</ul>
+<p>그래서 <span class="term" data-term="토큰 효율" data-en="Token efficiency" data-desc="과제 하나를 풀어 내는 데 든 토큰 수예요. 정확도가 비슷한 하네스나 모델을 비교할 때 이 숫자에서 차이가 드러나요." data-g="8">토큰 효율</span>을 재기 시작해야 한다고 해요. 지금 모델은 아주 좋아서 하네스가 달라도 정확도는 비슷하게 나와요. 하네스가 쓰기 불편하면 모델은 어떻게든 돌아서 해내지만, 그 대신 턴과 토큰을 더 써요. 정확도만 보면 이게 안 보여요.</p>
+
+<h3>bash 다음은 코드를 돌리는 도구 하나</h3>
+<p>발표자는 6개월 뒤 같은 실험을 다시 할 거래요. 지금 소셜 미디어와 업계에서 보이는 흐름은 세 가지예요.</p>
+<figure>
+  <img src="assets/frame-1408.webp" alt="What comes after bash? One tool that runs code. 슬라이드. 1-tool harnesses evolve, MCP comes back typed, Security at the proxy 세 항목과 오른쪽 typed MCP tools를 샌드박스에서 부르는 TypeScript 코드">
+  <figcaption>
+    오른쪽 코드의 마지막 줄 주석이 핵심이에요. 오래된 이슈를 찾아 보관하는 동안 오간 결과는 코드 안에 머물고, 한 줄 요약만 컨텍스트에 들어가요.
+    <a href="https://www.youtube.com/watch?v=AnUH-wLTizU&amp;t=848s" target="_blank" rel="noopener">영상 14:08에서 보기</a>
+  </figcaption>
+</figure>
+<ul>
+  <li><b>도구 하나짜리 하네스가 진화해요</b> — 파일과 프로세스는 bash로, 나머지는 <code>exec(code)</code>로 해요. bash 명령 대신 TypeScript나 파이썬을 바로 쓰는 <span class="term" data-term="Code Mode" data-en="Code Mode" data-desc="도구를 하나씩 부르는 대신, 모델이 도구 호출을 엮는 코드를 짜서 샌드박스에서 한 번에 돌리는 방식이에요. Programmatic Tool Calling이라고도 해요." data-g="9">Code Mode</span> 도구예요.</li>
+  <li><b>MCP가 타입을 달고 돌아와요</b> — 발표자는 MCP를 좋아한다고 해요. 이제 MCP 서버가 <span class="term" data-term="구조화된 출력" data-en="Structured output" data-desc="도구가 정해진 모양(스키마)으로 돌려주는 결과예요. 모양을 미리 알면 모델이 결과를 받아 다음 호출에 넘기는 코드를 짤 수 있어요." data-g="10">구조화된 출력</span>을 돌려줄 수 있어서, 모델이 결과 모양을 미리 알고 한 턴에 더 많은 일을 하는 스크립트를 짤 수 있어요.</li>
+  <li><b>보안은 <span class="term" data-term="프록시" data-en="Proxy" data-desc="중간에서 요청을 대신 받아 넘겨주는 층이에요. 여기서 키를 넣고 정책을 검사하면 샌드박스 안의 코드는 비밀 키를 볼 수 없어요." data-g="11">프록시</span>에서</b> — bash 호출은 무엇을 하는지 알아보기 어려워요. 그 사이에 TypeScript로 된 층을 하나 두면 실행되는 명령을 모두 지켜보고 안전한지 확인할 수 있어요. 키와 정책은 호스트에 두고 샌드박스에는 넣지 않아요.</li>
+</ul>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>발표자의 블로그 글 「Why Agents Are Soon Only Going to Have 1 Tool」(2026년 11월 1일)이 이 슬라이드를 길게 풀어요. 도구 목록을 <code>exec(code)</code> 하나로 접고, 모델이 짧은 TypeScript나 파이썬 스크립트로 도구 호출을 엮어 격리된 샌드박스에서 돌리는 방식을 Code Mode(또는 Programmatic Tool Calling)라고 불러요. MCP 서버가 입력 스키마와 함께 <code>outputSchema</code>를 내놓는 경우가 늘어서, 모델이 실행 결과를 보기 전에도 도구 A의 결과를 도구 B로 넘기는 코드를 짤 수 있다고 해요. 보안 쪽은 '자격 증명과 정책 프록시'라는 항목으로 다뤄요. 스크립트 안의 <code>await tools.*</code> 호출은 모두 호스트로 건너가고, 호스트가 샌드박스 밖에서 OAuth 토큰을 넣고, 스키마를 검사하고, 위험한 호출이면 사용자 확인을 받아요. 예로 Factory의 Droid 1.0이 Code Mode로 바꾼 뒤 Terminal-Bench 4 정확도가 3.5점 오르고 모델 비용이 15% 줄었다고 적어요. 모든 에이전트가 도구 하나로 끝날지에는 '꼭 그렇진 않다'고 답해요.</p>
+  <p class="cite">출처: <a href="https://www.philschmid.de/code-mode" target="_blank" rel="noopener">philschmid.de — Why Agents Are Soon Only Going to Have 1 Tool</a></p>
+</aside>
+
+<h3>모델보다 먼저 코드를 지워요</h3>
+<p>마지막 슬라이드의 제목은 '모델이 지우기 전에 먼저 지울 수 있게 지어라'예요. 발표자는 새 모델이 나오면 틀 밖에서 생각해 보고, 더 과감하게 하네스를 통째로 걷어내고 도구 하나만 줬을 때 어떻게 되는지 보라고 해요. 슬라이드의 세 줄은 이래요.</p>
+<ol class="steps">
+  <li><b>모델에게 도구 상자 말고 컴퓨터를 줘요</b> — bash와 파일 시스템이에요.</li>
+  <li><b>새 모델이 나오면 다시 지어요</b> — 한 층을 지우고 평가를 돌려요.</li>
+  <li><b>정확도만 재지 말아요</b> — 풀어 낸 과제당 토큰을 같이 재요.</li>
+</ol>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>'지우려고 지어라'는 말은 발표자가 2026년 1월 5일에 쓴 글 「The importance of Agent Harness in 2026」에도 나와요. 하네스를 가볍게 두고 코드를 지울 각오를 하라며, Manus가 6개월 동안 하네스를 다섯 번 고쳐 짰고, LangChain이 Open Deep Research 구조를 한 해에 세 번 바꿨고, Vercel이 에이전트 도구의 80%를 걷어냈다는 예를 들어요.</p>
+  <p class="cite">출처: <a href="https://www.philschmid.de/agent-harness-2026" target="_blank" rel="noopener">philschmid.de — The importance of Agent Harness in 2026</a></p>
+</aside>
+</section>
+
+<section id="corrections">
+  <h2>자막 표기 바로잡기</h2>
+<aside class="note">
+  <span class="tag">자막 관련 참고</span>
+  <p>자동생성 영어 자막이라 이름과 용어가 소리 나는 대로 받아적힌 곳이 있어요. 슬라이드와 데모 화면으로 바로잡았어요.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>자막 표기</th><th>실제</th></tr></thead>
+    <tbody>
+      <tr><td>Rock applications</td><td>RAG 애플리케이션</td></tr>
+      <tr><td>Deep SVE</td><td>DeepSWE (슬라이드 표기)</td></tr>
+      <tr><td>protoscope</td><td>broader scope (더 넓은 범위, 문맥으로 추정)</td></tr>
+      <tr><td>rip crap</td><td>rg (ripgrep)</td></tr>
+      <tr><td>a retool</td><td>a read tool (읽기 도구)</td></tr>
+    </tbody>
+  </table></div>
+</aside>
+</section>
+</main>
+
+<div class="tail" id="glossary">
+  <h2>이 글에 나온 용어</h2>
+  <input class="g-filter" type="search" placeholder="용어 찾기" aria-label="용어 찾기">
+  <dl class="glossary">
+    <div class="g" id="g-3"><dt>검증기<span class="en">Verifier</span></dt><dd>모델이 낸 결과가 맞는지 판정하는 장치예요. 코딩 과제라면 테스트가 통과하는지 보고 점수를 줘요.</dd></div>
+    <div class="g" id="g-10"><dt>구조화된 출력<span class="en">Structured output</span></dt><dd>도구가 정해진 모양(스키마)으로 돌려주는 결과예요. 모양을 미리 알면 모델이 결과를 받아 다음 호출에 넘기는 코드를 짤 수 있어요.</dd></div>
+    <div class="g" id="g-2"><dt>사후 학습<span class="en">Post-training</span></dt><dd>미리 학습한 모델을 특정 일에 맞게 더 가르치는 단계예요. 에이전트 일에서는 과제를 풀게 하고, 결과 점수(보상)로 모델을 고쳐요.</dd></div>
+    <div class="g" id="g-5"><dt>서브셸<span class="en">Subshell</span></dt><dd>명령을 돌리려고 새로 띄운 셸이에요. 호출마다 새 서브셸을 쓰면 앞 명령이 바꾼 상태(변수, 현재 폴더)가 다음 호출에 섞이지 않아요.</dd></div>
+    <div class="g" id="g-7"><dt>캐시 적중률<span class="en">Cache hit rate</span></dt><dd>보낸 입력 중 앞서 보낸 것과 같아서 캐시에서 싸게 읽은 비율이에요. 높을수록 같은 양의 토큰이라도 비용이 덜 들어요.</dd></div>
+    <div class="g" id="g-4"><dt>턴<span class="en">Turn</span></dt><dd>모델이 한 번 응답하는 단위예요. 턴마다 앞의 대화 전체를 다시 보내서, 턴이 늘면 입력 토큰이 빠르게 불어나요.</dd></div>
+    <div class="g" id="g-8"><dt>토큰 효율<span class="en">Token efficiency</span></dt><dd>과제 하나를 풀어 내는 데 든 토큰 수예요. 정확도가 비슷한 하네스나 모델을 비교할 때 이 숫자에서 차이가 드러나요.</dd></div>
+    <div class="g" id="g-11"><dt>프록시<span class="en">Proxy</span></dt><dd>중간에서 요청을 대신 받아 넘겨주는 층이에요. 여기서 키를 넣고 정책을 검사하면 샌드박스 안의 코드는 비밀 키를 볼 수 없어요.</dd></div>
+    <div class="g" id="g-1"><dt>하네스<span class="en">Harness</span></dt><dd>모델 바깥에서 도구, 시스템 프롬프트, 실행 환경을 붙여 에이전트로 일하게 만드는 틀이에요. Claude Code나 Pi 같은 코딩 에이전트 프로그램이 여기에 해당해요.</dd></div>
+    <div class="g" id="g-6"><dt>히어독<span class="en">Heredoc</span></dt><dd>셸에서 &lt;&lt;&#x27;EOF&#x27; … EOF처럼 여러 줄 글을 명령의 입력으로 바로 넘기는 문법이에요. 파이썬 스크립트를 파일로 저장하지 않고 한 번에 실행할 때 써요.</dd></div>
+    <div class="g"><dt>AI</dt><dd>Artificial Intelligence</dd></div>
+    <div class="g"><dt>CLI</dt><dd>Command-Line Interface</dd></div>
+    <div class="g" id="g-9"><dt>Code Mode<span class="en">Code Mode</span></dt><dd>도구를 하나씩 부르는 대신, 모델이 도구 호출을 엮는 코드를 짜서 샌드박스에서 한 번에 돌리는 방식이에요. Programmatic Tool Calling이라고도 해요.</dd></div>
+    <div class="g"><dt>CSV</dt><dd>Comma-Separated Values</dd></div>
+    <div class="g"><dt>MCP</dt><dd>Model Context Protocol</dd></div>
+    <div class="g"><dt>MIT</dt><dd>Massachusetts Institute of Technology</dd></div>
+    <div class="g"><dt>RAG</dt><dd>Retrieval-Augmented Generation</dd></div>
+  </dl>
+</div>
+
+<div class="tail" id="sources">
+  <h2>참고한 곳</h2>
+  <ol>
+    <li id="src-1"><a href="https://www.youtube.com/watch?v=AnUH-wLTizU" target="_blank" rel="noopener">원본 영상 — AI Engineer</a></li>
+    <li id="src-2"><a href="https://www.philschmid.de/superhuman-bash" target="_blank" rel="noopener">Philipp Schmid — How Foundational Models Became Superhuman in Bash</a></li>
+    <li id="src-3"><a href="https://www.philschmid.de/code-mode" target="_blank" rel="noopener">Philipp Schmid — Why Agents Are Soon Only Going to Have 1 Tool</a></li>
+    <li id="src-4"><a href="https://www.philschmid.de/agent-harness-2026" target="_blank" rel="noopener">Philipp Schmid — The importance of Agent Harness in 2026</a></li>
+    <li id="src-5"><a href="https://github.com/earendil-works/pi" target="_blank" rel="noopener">earendil-works/pi — GitHub 저장소</a></li>
+  </ol>
+</div>
+
+<footer>2026년 12월 8일에 이 영상을 보고 정리했어요. 블로그 글과 Pi 저장소는 같은 날 확인했어요.</footer>
+
+</div>
+
+<div id="tip" role="dialog" aria-live="polite"></div>
+<button type="button" id="jump-back" hidden>↩ 읽던 곳으로</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script type="module">
+  // Mermaid 다이어그램: 라이트/다크 테마를 시스템 설정에 맞춘다. 오프라인이면 소스가 그대로 보인다.
+  if (document.querySelector('pre.mermaid')) {
+    try {
+      const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+      await mermaid.run({ querySelector: 'pre.mermaid' });
+    } catch (e) { console.warn('mermaid unavailable', e); }
+  }
+</script>
+<script>
+(function () {
+  // ── 코드 하이라이트 ─────────────────────────────────
+  if (window.hljs) document.querySelectorAll('pre code[class^="language-"]').forEach(function (b) { hljs.highlightElement(b); });
+
+  // ── 용어 팝업 ───────────────────────────────────────
+  // 탭·클릭하면 카드가 고정되고, 바깥을 누르거나 Esc 로 닫혀요.
+  // 마우스는 올리기만 해도 미리 보여요(터치에서 생기는 가짜 hover 는 무시해요).
+  var tip = document.getElementById('tip');
+  var open = null, pinned = false, hideTimer = null;
+
+  function place(el) {
+    var r = el.getBoundingClientRect();
+    tip.style.left = '0px'; tip.style.top = '0px';
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), vw - tw - 12);
+    var top = r.bottom + 8;
+    if (top + th > vh - 12) top = Math.max(12, r.top - th - 8);
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function show(el) {
+    clearTimeout(hideTimer);
+    var desc = el.getAttribute('data-desc');
+    if (!desc) return;
+    if (open && open !== el) open.classList.remove('open');
+    tip.innerHTML = '';
+    var tt = document.createElement('span'); tt.className = 'tt';
+    tt.textContent = el.getAttribute('data-term') || el.textContent; tip.appendChild(tt);
+    var en = el.getAttribute('data-en');
+    if (en) { var te = document.createElement('span'); te.className = 'te'; te.textContent = en; tip.appendChild(te); }
+    tip.appendChild(document.createTextNode(desc));
+    var g = el.getAttribute('data-g');
+    if (g) {
+      tip.appendChild(document.createElement('br'));
+      var a = document.createElement('a'); a.className = 'go'; a.href = '#g-' + g; a.textContent = '용어 모음에서 보기 ↓';
+      tip.appendChild(a);
+    }
+    tip.classList.add('on'); el.classList.add('open'); open = el; place(el);
+  }
+  function hide(force) {
+    if (pinned && !force) return;
+    pinned = false;
+    if (open) open.classList.remove('open');
+    open = null; tip.classList.remove('on');
+  }
+
+  document.querySelectorAll('.term').forEach(function (el) {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && !pinned) show(el); });
+    el.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'mouse' && !pinned) hideTimer = setTimeout(function () { hide(); }, 150);
+    });
+    el.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (pinned && open === el) return hide(true);
+      show(el); pinned = true;
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
+  });
+  tip.addEventListener('pointerenter', function () { clearTimeout(hideTimer); });
+  tip.addEventListener('pointerleave', function () { if (!pinned) hideTimer = setTimeout(function () { hide(); }, 150); });
+  tip.addEventListener('click', function (e) { e.stopPropagation(); if (e.target.tagName === 'A') hide(true); });
+  document.addEventListener('click', function () { hide(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(true); });
+  window.addEventListener('scroll', function () { if (open) place(open); }, { passive: true });
+  window.addEventListener('resize', function () { if (open) place(open); });
+
+  // ── 용어 찾기 ───────────────────────────────────────
+  var gf = document.querySelector('.g-filter');
+  if (gf) gf.addEventListener('input', function () {
+    var q = gf.value.trim().toLowerCase();
+    document.querySelectorAll('dl.glossary .g').forEach(function (it) {
+      it.hidden = !!q && it.textContent.toLowerCase().indexOf(q) < 0;
+    });
+  });
+
+  // ── 긴 표의 머리글 띄우기 ─────────────────────────────
+  // 표가 화면 높이보다 길면, 머리글이 화면 위로 지나간 뒤에도 복제본이 위에 붙어 있어요.
+  // 가로로 스크롤되는 표는 복제본도 같이 움직여요.
+  document.querySelectorAll('.table-scroll').forEach(function (box) {
+    var table = box.querySelector('table'), head = table && table.tHead;
+    if (!head) return;
+    var bar = document.createElement('div'); bar.className = 'thead-float'; bar.hidden = true;
+    bar.setAttribute('aria-hidden', 'true');
+    var copy = document.createElement('table'); copy.appendChild(head.cloneNode(true));
+    bar.appendChild(copy); document.body.appendChild(bar);
+    function size() {
+      var r = box.getBoundingClientRect(), cs = getComputedStyle(table);
+      bar.style.left = r.left + 'px'; bar.style.width = box.clientWidth + 'px';
+      copy.style.width = table.offsetWidth + 'px'; copy.style.fontSize = cs.fontSize;
+      var src = head.rows[0].cells, dst = copy.tHead.rows[0].cells;
+      for (var i = 0; i < src.length && i < dst.length; i++) {
+        dst[i].style.width = src[i].getBoundingClientRect().width + 'px';
+        dst[i].style.padding = getComputedStyle(src[i]).padding;
+      }
+    }
+    function update() {
+      var r = table.getBoundingClientRect(), h = head.offsetHeight;
+      var on = table.offsetHeight > window.innerHeight && r.top < 0 && r.bottom > h * 2;
+      if (on && bar.hidden) size();
+      bar.hidden = !on;
+      if (on) copy.style.transform = 'translateX(' + (-box.scrollLeft) + 'px)';
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', function () { if (!bar.hidden) size(); update(); });
+    box.addEventListener('scroll', update, { passive: true });
+    update();
+  });
+
+  // ── 목차: 지금 읽는 절을 파란색으로 ───────────────────
+  // 화면 위쪽 40% 선을 지난 마지막 절이 '지금 읽는 절'이에요.
+  var toc = document.querySelector('nav.toc');
+  var spy = [].slice.call(document.querySelectorAll('nav.toc a[href^="#"]')).map(function (a) {
+    return { a: a, el: document.getElementById(a.getAttribute('href').slice(1)) };
+  }).filter(function (x) { return x.el; });
+  var current = null, ticking = false;
+  function markToc() {
+    ticking = false;
+    var line = window.innerHeight * 0.4, cur = null;
+    for (var i = 0; i < spy.length; i++) {
+      if (spy[i].el.getBoundingClientRect().top <= line) cur = spy[i]; else break;
+    }
+    var de = document.documentElement;
+    if (spy.length && window.scrollY + window.innerHeight >= de.scrollHeight - 4) cur = spy[spy.length - 1];
+    if (cur === current) return;
+    if (current) { current.a.classList.remove('active'); current.a.removeAttribute('aria-current'); }
+    current = cur;
+    if (!cur) return;
+    cur.a.classList.add('active'); cur.a.setAttribute('aria-current', 'location');
+    // 떠 있는 목차가 길면 지금 항목이 보이도록 목차 안에서만 굴려요.
+    if (toc && getComputedStyle(toc).position === 'fixed') {
+      var t = cur.a.offsetTop, h = toc.clientHeight;
+      if (t < toc.scrollTop + 40 || t > toc.scrollTop + h - 40) toc.scrollTop = t - h / 2;
+    }
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(markToc); }
+  }, { passive: true });
+  window.addEventListener('resize', markToc);
+  markToc();
+
+  // ── 페이지 안 이동: 주소에 #이 남고, 뒤로 가기로 읽던 자리에 돌아와요 ──
+  // 건너뛰기 전 위치를 지금 기록에 적어 두고(replaceState), 새 기록을 쌓아요(pushState).
+  // 앱 화면처럼 뒤로 가기가 안 먹는 곳을 위해 '읽던 곳으로' 버튼도 띄워요.
+  var back = document.getElementById('jump-back');
+  var returnY = null, pushed = false;
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  function flash(el) {
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 2400);
+  }
+  function go(id, smooth) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    el.scrollIntoView({ block: el.tagName === 'SECTION' || el.classList.contains('tail') ? 'start' : 'center',
+      behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+    return el;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    if (!id || !document.getElementById(id)) return;
+    e.preventDefault();
+    var fromToc = !!a.closest('nav.toc');
+    var y = window.scrollY;
+    try {
+      history.replaceState({ y: y }, '');
+      history.pushState({ to: id }, '', '#' + id);
+      pushed = true;
+    } catch (err) { pushed = false; }
+    var el = go(id, fromToc);
+    if (!fromToc) {
+      returnY = y;
+      if (el && el.tagName !== 'SECTION' && !el.classList.contains('tail')) flash(el);
+      back.hidden = false;
+    }
+  }, true);
+  back.addEventListener('click', function () {
+    if (pushed) history.back();
+    else if (returnY !== null) { window.scrollTo(0, returnY); back.hidden = true; returnY = null; }
+  });
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || {};
+    if (typeof st.y === 'number') {
+      window.scrollTo(0, st.y);
+      back.hidden = true; returnY = null;
+    } else if (st.to) {
+      var el = go(st.to, false); if (el) flash(el);
+    } else if (location.hash.length > 1) {
+      go(decodeURIComponent(location.hash.slice(1)), false);
+    } else if (returnY !== null) {
+      window.scrollTo(0, returnY); back.hidden = true; returnY = null;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
