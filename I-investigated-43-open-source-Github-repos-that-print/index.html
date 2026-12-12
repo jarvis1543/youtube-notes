@@ -1,0 +1,1331 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- yn-lock:start -->
+<style id="yn-lock">html{display:none !important}</style>
+<script>
+(function(){
+  var ok = false;
+  try { ok = localStorage.getItem('yn-unlock') === "0ae0086b8105aef35e25d0e2067cd69300646d3c0e31981f80c62860117bad90"; } catch (e) {}
+  if (ok) { var s = document.getElementById('yn-lock'); s.parentNode.removeChild(s); return; }
+  location.replace(new URL('../', location.href).pathname + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+})();
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  document.addEventListener('keydown', function(e){
+    var c = e.code, mod = e.ctrlKey || e.metaKey;
+    if (e.key === 'F12' ||
+        (mod && e.shiftKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC')) ||
+        (e.metaKey && e.altKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC' || c === 'KeyU')) ||
+        (mod && c === 'KeyU')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
+</script>
+<!-- yn-lock:end -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I investigated 43 open source Github repos that print $$$</title>
+<link rel="stylesheet" media="(prefers-color-scheme: light)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<link rel="stylesheet" media="(prefers-color-scheme: dark)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+  :root{
+    --bg:#fff; --surface:#f9fafb; --surface-2:#f2f4f6;
+    --text:#191f28; --text-sub:#4e5968; --text-mute:#8b95a1;
+    --line:#e5e8eb; --brand:#3182f6; --brand-soft:#e8f3ff;
+    --warn:#ff8a00; --warn-soft:#fff4e6;
+    --info:#00b8a9; --info-soft:#e4f8f6;
+    --ok:#03b26c; --ok-soft:#e5f8ef; --danger:#f04452; --danger-soft:#feeced;
+    /* 그림 범주색: 같은 대상(단계, 역할, 종류)은 문서 전체에서 같은 색 */
+    --c1:#c9e2ff; --c2:#ffe0b3; --c3:#c8f0d8; --c4:#f6d0f0; --c5:#fff1a8; --c6:#d9d4ff;
+    --radius:16px; --maxw:760px; --tocw:232px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#17171c; --surface:#1e1e24; --surface-2:#26262e;
+      --text:#eaeaef; --text-sub:#b0b8c1; --text-mute:#8b95a1;
+      --line:#2e2e38; --brand:#5b9dff; --brand-soft:#1b2a44;
+      --warn:#ffab4a; --warn-soft:#3a2a13;
+      --info:#4fd6c8; --info-soft:#123330;
+      --ok:#3fd68f; --ok-soft:#12301f; --danger:#ff6b76; --danger-soft:#3a1a1d;
+      --c1:#1f3d63; --c2:#5a3d12; --c3:#1c4a30; --c4:#4f2449; --c5:#4d4513; --c6:#352f66;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",
+      "Noto Sans KR","Segoe UI",Roboto,sans-serif;
+    font-size:17px; line-height:1.75; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px 96px}
+  a{color:var(--brand); text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ── 머리말 ─────────────────────────────────────────── */
+  header{padding:56px 0 28px; border-bottom:1px solid var(--line)}
+  header h1{margin:0 0 12px; font-size:34px; line-height:1.35; letter-spacing:-.03em}
+  .lede{margin:0 0 20px; font-size:18px; color:var(--text-sub)}
+  .meta{display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    font-size:14px; color:var(--text-mute)}
+  .meta .dot{opacity:.4}
+  .src-btn{display:inline-flex; align-items:center; gap:6px; margin-top:16px;
+    padding:10px 16px; border-radius:999px; background:var(--brand-soft);
+    color:var(--brand); font-size:14px; font-weight:600}
+  .src-btn:hover{text-decoration:none; filter:brightness(.97)}
+
+  /* ── 핵심 요약 ──────────────────────────────────────── */
+  .keypoints{margin:32px 0; padding:24px 26px; background:var(--surface);
+    border-radius:var(--radius)}
+  .keypoints h2{margin:0 0 14px; font-size:15px; font-weight:700; color:var(--brand);
+    letter-spacing:.02em}
+  .keypoints ol{margin:0; padding-left:20px}
+  .keypoints li{margin:8px 0; color:var(--text-sub)}
+  .keypoints li strong{color:var(--text)}
+
+  /* ── 목차 ──────────────────────────────────────────── */
+  /* 좁은 화면: 머리말 아래 상자. 넓은 화면(1100px+): 본문 오른쪽에 떠 있고,
+     지금 읽는 절이 파란색으로 표시돼요. */
+  nav.toc{margin:0 0 40px; padding:20px 24px; border:1px solid var(--line);
+    border-radius:var(--radius)}
+  nav.toc h2{margin:0 0 10px; font-size:14px; color:var(--text-mute); font-weight:600}
+  nav.toc ol{margin:0; padding-left:20px}
+  nav.toc li{margin:4px 0; font-size:15px}
+  nav.toc a{display:block; padding:3px 10px; margin-left:-10px; border-radius:8px;
+    color:var(--text-sub); line-height:1.5; transition:background .15s, color .15s}
+  nav.toc a:hover{text-decoration:none; color:var(--text)}
+  nav.toc a.active{color:var(--brand); font-weight:700; background:var(--brand-soft)}
+  @media (min-width:1100px){
+    .wrap{margin-left:max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2))}
+    nav.toc{position:fixed; z-index:20; top:72px; width:var(--tocw);
+      left:calc(max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2)) + var(--maxw) + 28px);
+      max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain;
+      margin:0; padding:14px 10px 14px 14px; background:var(--bg); scrollbar-width:thin}
+    nav.toc h2{margin-bottom:6px; font-size:13px}
+    nav.toc ol{list-style:none; padding:0}
+    nav.toc li{margin:1px 0; font-size:14px}
+    nav.toc a{margin-left:0; border-left:2px solid transparent; border-radius:0 8px 8px 0}
+    nav.toc a.active{border-left-color:var(--brand)}
+  }
+
+  /* ── 본문 ──────────────────────────────────────────── */
+  section{padding-top:16px; margin-bottom:44px; scroll-margin-top:24px}
+  section h2{margin:0 0 6px; font-size:25px; line-height:1.4; letter-spacing:-.02em}
+  section h3{margin:32px 0 6px; font-size:19px; letter-spacing:-.02em}
+  p{margin:14px 0}
+  ul,ol{padding-left:22px}
+  li{margin:6px 0}
+  strong{font-weight:700}
+
+  .stamp{display:inline-block; margin-bottom:14px; padding:3px 10px; border-radius:8px;
+    background:var(--surface-2); color:var(--text-mute);
+    font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums}
+  a.stamp:hover{background:var(--brand-soft); color:var(--brand); text-decoration:none}
+
+  :target{scroll-margin-top:24px}
+  li:target,.hit{background:var(--brand-soft); border-radius:8px; transition:background .6s}
+  .tail li.hit{padding-inline:8px; margin-inline:-8px}
+  /* 단어집·출처로 건너뛴 뒤 읽던 자리로 돌아가는 버튼 */
+  #jump-back{position:fixed; z-index:40; left:50%; transform:translateX(-50%);
+    bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+    padding:11px 18px; border:0; border-radius:999px; background:var(--brand); color:#fff;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer; touch-action:manipulation;
+    box-shadow:0 8px 24px rgba(0,0,0,.22)}
+
+  /* ── 그림 ──────────────────────────────────────────── */
+  figure{margin:28px 0}
+  figure img{width:100%; height:auto; display:block; border-radius:12px;
+    border:1px solid var(--line); background:var(--surface)}
+  figcaption{margin-top:10px; font-size:14px; color:var(--text-mute); line-height:1.6}
+  figcaption a{color:var(--text-mute); text-decoration:underline; text-underline-offset:3px}
+
+  /* ── 표 ────────────────────────────────────────────── */
+  .table-scroll{margin:26px 0; overflow-x:auto; -webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse; width:100%; min-width:460px; font-size:15.5px}
+  th,td{padding:13px 14px; text-align:left; border-bottom:1px solid var(--line);
+    vertical-align:top}
+  thead th{background:var(--surface); font-size:14px; color:var(--text-sub);
+    font-weight:700; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  /* 화면보다 긴 표: 머리글이 읽는 동안 화면 위에 따라붙어요 (스크립트가 복제해서 띄워요) */
+  .thead-float{position:fixed; z-index:30; top:env(safe-area-inset-top, 0px); overflow:hidden;
+    background:var(--bg); box-shadow:0 4px 10px -4px rgba(0,0,0,.25)}
+  .thead-float table{min-width:0; table-layout:fixed; margin:0}
+  .thead-float th{box-sizing:border-box}
+  td code{font-size:13.5px}
+
+  /* ── 용어 팝업 ─────────────────────────────────────── */
+  /* 탭·클릭하면 카드가 고정돼요. 마우스는 올리기만 해도 미리 보여요. */
+  .term{border-bottom:1.5px dotted var(--brand); color:inherit; cursor:pointer;
+    background:none; border-radius:2px}
+  .term:hover,.term.open{background:var(--brand-soft)}
+  .term:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
+  #tip{position:fixed; z-index:50; width:max-content; max-width:min(360px, calc(100vw - 24px));
+    padding:14px 16px; background:var(--bg); color:var(--text);
+    border:1px solid var(--line); border-radius:14px;
+    font-size:14.5px; line-height:1.65; letter-spacing:-.01em;
+    box-shadow:0 10px 32px rgba(0,0,0,.18); opacity:0; visibility:hidden;
+    transition:opacity .12s ease}
+  #tip.on{opacity:1; visibility:visible}
+  #tip .tt{display:block; font-weight:700; font-size:15.5px}
+  #tip .te{display:block; margin-bottom:6px; font-size:12.5px; color:var(--text-mute)}
+  #tip .go{display:inline-block; margin-top:8px; font-size:13px; font-weight:600}
+
+  /* ── 박스 두 종류 ───────────────────────────────────
+     .more — 영상에 없던 내용을 바깥 출처에서 가져온 것 (출처 링크 필수)
+     .note — 문서를 읽는 데 필요한 안내 (재구성 영상 등, 출처 없음) */
+  aside{margin:26px 0; padding:20px 22px; border-radius:var(--radius)}
+  aside .tag{display:block; margin-bottom:8px; font-size:13px; font-weight:700}
+  aside p{margin:8px 0}
+  aside p:last-child{margin-bottom:0}
+  aside .cite{font-size:13.5px; color:var(--text-sub)}
+  aside.more{background:var(--warn-soft)}
+  aside.more .tag{color:var(--warn)}
+  aside.note{background:var(--info-soft)}
+  aside.note .tag{color:var(--info)}
+  aside .table-scroll{margin:12px 0 0}
+  aside table{min-width:320px; font-size:14.5px}
+  aside th,aside td{padding:9px 12px}
+
+  /* ── 직접 그린 그림 ────────────────────────────────── */
+  figure.diagram{padding:20px; border:1px solid var(--line); border-radius:12px;
+    background:var(--surface); overflow-x:auto}
+  /* 글자 크기는 svg 에 두고 text 가 물려받아요. 그래야 text 의 font-size 속성이 이겨요. */
+  figure.diagram svg{display:block; width:100%; height:auto; min-width:460px;
+    color:var(--text); font-family:inherit; font-size:13px}
+  figure.diagram svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  figure.diagram svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:1.5}
+  figure.diagram svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  figure.diagram svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  figure.diagram svg text{fill:var(--text)}
+  figure.diagram svg text.sub{fill:var(--text-mute); font-size:11.5px}
+  figure.diagram svg text.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace; font-size:12px}
+  /* 범주색: .c1~.c6 은 칸·막대를 칠해요 */
+  svg .c1{fill:var(--c1)} svg .c2{fill:var(--c2)} svg .c3{fill:var(--c3)}
+  svg .c4{fill:var(--c4)} svg .c5{fill:var(--c5)} svg .c6{fill:var(--c6)}
+  svg .cell{stroke:var(--text-mute); stroke-width:1}
+  svg .ok{fill:var(--ok-soft); stroke:var(--ok); stroke-width:1.5}
+  svg .bad{fill:var(--danger-soft); stroke:var(--danger); stroke-width:1.5}
+  svg .ring{fill:none; stroke:var(--brand); stroke-width:2; stroke-dasharray:5 4}
+  svg .dim{opacity:.35}
+  svg .axis{stroke:var(--line); stroke-width:1}
+  svg marker path{fill:var(--text-mute); stroke:none}
+  svg .bar{fill:var(--brand)} svg .bar.alt{fill:var(--warn)}
+  figure.diagram pre.mermaid{margin:0; padding:0; border:0; background:none; text-align:center}
+
+  /* ── 직접 돌려 보기 (explore) ───────────────────────────
+     controls(버튼·슬라이더) · legend · stage(svg) · readout(현재 값·이벤트 로그) */
+  .explore{margin:28px 0; padding:18px; border:1px solid var(--line); border-radius:var(--radius);
+    background:var(--surface)}
+  .explore > .tag{display:block; margin-bottom:10px; font-size:13px; font-weight:700; color:var(--brand)}
+  .explore .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px}
+  .explore button{padding:8px 14px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); color:var(--text); font:inherit; font-size:14.5px; cursor:pointer;
+    touch-action:manipulation}
+  .explore button.primary{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600}
+  .explore button:disabled{opacity:.45; cursor:default}
+  .explore label{display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text-sub)}
+  .explore input[type=range]{width:min(220px, 60vw); accent-color:var(--brand)}
+  .explore output,.explore .val{font-variant-numeric:tabular-nums; font-weight:700; color:var(--text)}
+  .explore .legend{display:flex; flex-wrap:wrap; gap:6px 14px; margin:0 0 10px; font-size:13px; color:var(--text-sub)}
+  .explore .legend i{display:inline-block; width:12px; height:12px; margin-right:5px; border-radius:3px;
+    vertical-align:-1px; border:1px solid var(--text-mute)}
+  .explore .stage{display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:14px}
+  .explore .stage > *{min-width:0}
+  .explore svg{display:block; width:100%; height:auto; color:var(--text); font-family:inherit; font-size:13px}
+  .explore svg text{fill:var(--text)}
+  .explore svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  .explore svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:2}
+  .explore svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  .explore svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  .explore .readout{font-size:14px; color:var(--text-sub)}
+  .explore .events{max-height:220px; overflow:auto; margin:0; padding:10px 12px; list-style:none;
+    background:var(--bg); border:1px solid var(--line); border-radius:10px;
+    font-size:13px; line-height:1.55}
+  .explore .events li{margin:2px 0}
+  .explore .try{margin:14px 0 0; padding:12px 14px; background:var(--bg); border-radius:12px; font-size:15px}
+  .explore .try b{display:block; margin-bottom:4px; color:var(--brand); font-size:13px}
+  .explore .try ol{margin:0; padding-left:20px}
+  @media (max-width:640px){ .explore .stage{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ .explore *{transition:none!important; animation:none!important} }
+
+  /* ── 따라 하기 단계 · 체크리스트 ─────────────────────── */
+  ol.steps{list-style:none; counter-reset:step; padding:0; margin:20px 0}
+  ol.steps > li{counter-increment:step; position:relative; margin:0 0 14px; padding:14px 16px 14px 56px;
+    background:var(--surface); border-radius:12px}
+  ol.steps > li::before{content:counter(step); position:absolute; left:16px; top:14px; width:28px; height:28px;
+    border-radius:50%; background:var(--brand); color:#fff; font-weight:700; font-size:14px;
+    display:flex; align-items:center; justify-content:center}
+  ol.steps .done{display:block; margin-top:6px; font-size:14px; color:var(--text-mute)}
+  ol.steps .done::before{content:"확인 · "; font-weight:700; color:var(--info)}
+  ul.checklist{list-style:none; padding:0}
+  ul.checklist li{position:relative; padding-left:30px; margin:10px 0}
+  ul.checklist li::before{content:""; position:absolute; left:2px; top:6px; width:16px; height:16px;
+    border:2px solid var(--brand); border-radius:4px}
+
+  /* ── 단어집 ─────────────────────────────────────────── */
+  .g-filter{width:100%; margin:0 0 12px; padding:10px 14px; border:1px solid var(--line);
+    border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:15px}
+  dl.glossary{margin:0}
+  dl.glossary .g{padding:12px 4px; border-bottom:1px solid var(--line); scroll-margin-top:24px}
+  dl.glossary .g:target{background:var(--brand-soft); border-radius:8px; padding-inline:12px}
+  dl.glossary dt{font-weight:700}
+  dl.glossary dt .en{margin-left:8px; font-weight:400; font-size:13px; color:var(--text-mute)}
+  dl.glossary dd{margin:4px 0 0; font-size:15px; color:var(--text-sub)}
+
+  /* ── 인용 ──────────────────────────────────────────── */
+  blockquote{margin:24px 0; padding:4px 0 4px 18px; border-left:3px solid var(--line);
+    color:var(--text-sub)}
+  blockquote p{margin:6px 0}
+  blockquote cite{display:block; margin-top:8px; font-size:13.5px; color:var(--text-mute);
+    font-style:normal}
+
+  /* ── 코드 ──────────────────────────────────────────── */
+  code{padding:2px 6px; border-radius:6px; background:var(--surface-2);
+    font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,Consolas,monospace;
+    font-size:.88em}
+  pre{margin:22px 0; padding:18px 20px; border-radius:12px; background:var(--surface);
+    border:1px solid var(--line); overflow-x:auto; line-height:1.6}
+  pre code{padding:0; background:none; font-size:14px}
+  pre code.hljs{padding:0; background:none}
+
+  /* ── 꼬리말 ────────────────────────────────────────── */
+  .tail{margin-top:56px; padding-top:32px; border-top:1px solid var(--line)}
+  .tail h2{font-size:20px; margin:0 0 14px}
+  .tail + .tail{margin-top:40px}
+  .tail ol{padding-left:20px}
+  .tail li{margin:10px 0; font-size:15px; color:var(--text-sub); scroll-margin-top:24px}
+  footer{margin-top:48px; padding-top:24px; border-top:1px solid var(--line);
+    font-size:13.5px; color:var(--text-mute)}
+
+  @media (max-width:640px){
+    body{font-size:16px}
+    header{padding-top:36px}
+    header h1{font-size:27px}
+    section h2{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>I investigated 43 open source Github repos that print $$$</h1>
+  <p class="lede">무료 저장소 43개를 작은 회사에 파는 서비스 44가지로 정리했어요</p>
+  <div class="meta">
+    <span>Corey Ganim</span><span class="dot">·</span>
+    <span>영상 02:10:41</span><span class="dot">·</span>
+    <span>읽는 데 약 37분</span>
+  </div>
+  <a class="src-btn" href="https://www.youtube.com/watch?v=Vp_4em-d7SE" target="_blank" rel="noopener">
+    원본 영상 보러 가기 →
+  </a>
+</header>
+
+<div class="keypoints">
+  <h2>핵심만 먼저</h2>
+  <ol>
+    <li>저장소나 AI(Artificial Intelligence)가 아니라 고객이 얻는 결과를 팔아요. 설치와 실행은 클로드 코드가, 고객 찾기는 treg가 맡아요.</li>
+    <li>44가지 제안 중 32개는 <span class="term" data-term="구축비" data-en="Setup fee" data-desc="서비스를 처음 설치하고 고객에 맞추는 대가로 한 번 받는 돈이에요. 고객이 금방 떠나도 손해를 줄여 줘요." data-g="1">구축비</span>를 먼저 받고 <span class="term" data-term="월정액" data-en="Monthly recurring revenue" data-desc="관리와 보고를 해 주는 대가로 매달 받는 돈이에요. 고객이 남아 있는 동안 계속 쌓여서 수입을 예측할 수 있어요." data-g="2">월정액</span>을 더해요. 월정액은 대개 100~500달러예요.</li>
+    <li>영업은 부탁이 아니라 샘플로 시작해요. 상대 회사 자료로 만든 결과물을 첫 메일에 붙여요.</li>
+    <li>무엇을 팔지 모르겠다면 999달러 진단부터 팔아요. 발표자는 2026년에 25건을 팔았다고 해요.</li>
+    <li>가격은 대부분 추정이에요. 되팔기를 제한하는 라이선스와 구글 후기 정책도 먼저 확인해야 해요.</li>
+  </ol>
+</div>
+
+<nav class="toc">
+  <h2>목차</h2>
+  <ol>
+    <li><a href="#s1">무료 저장소로 돈을 버는 공식</a></li>
+    <li><a href="#s2">처음 팔기 쉬운 다섯 가지</a></li>
+    <li><a href="#s3">회사 안쪽 일을 덜어 주는 여덟 가지</a></li>
+    <li><a href="#s4">매출과 입력 일을 맡는 여덟 가지</a></li>
+    <li><a href="#s5">진단부터 팔고 이어 가는 일곱 가지</a></li>
+    <li><a href="#s6">결과물을 만들어 주는 여덟 가지</a></li>
+    <li><a href="#s7">고쳐 주기 전에 파는 999달러 진단 세 가지</a></li>
+    <li><a href="#s8">현장 업체를 위한 다섯 가지</a></li>
+    <li><a href="#s9">무엇부터 팔지 고르는 법</a></li>
+    <li><a href="#corrections">자막 표기 바로잡기</a></li>
+    <li><a href="#glossary">이 글에 나온 용어</a></li>
+    <li><a href="#sources">참고한 곳</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="s1">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=0s" target="_blank" rel="noopener">00:00</a>
+  <h2>무료 저장소로 돈을 버는 공식</h2>
+<p>무료 공개 저장소를 그냥 파는 게 아니에요. 저장소를 돌려서 얻은 결과를 작은 회사에 팔아요. 발표자는 올해 이런 AI 서비스와 컨설팅으로 10만 달러 넘게 벌었다고 해요. 코딩을 몰라도 되는 이유는 설치와 실행을 클로드 코드가 맡기 때문이에요.</p>
+<p>아래 화면의 상자 네 개가 44가지 제안에 똑같이 쓰여요. 무료 저장소를 고르고, 클로드 코드로 돌리고, 결과를 팔고, treg로 살 사람을 찾아요.</p>
+<figure>
+  <img src="assets/frame-0100.webp" alt="무료 깃허브 저장소, 클로드 코드 실행, 결과 판매, treg로 구매자 찾기를 화살표로 이은 슬라이드">
+  <figcaption>파는 사람의 준비물은 노트북 한 대와 클로드 코드, treg 계정뿐이라고 적혀 있어요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=60s" target="_blank" rel="noopener">영상 01:00에서 보기</a></figcaption>
+</figure>
+<p>그래서 고객 앞에서는 AI나 깃허브 이야기를 꺼내지 않아요. 사장이 궁금해하는 건 손님이 돌아오는지, 대금이 들어오는지뿐이라서요.</p>
+<blockquote>
+  <p>We're not selling AI. We're selling a specific outcome.</p>
+  <p>우리는 AI를 파는 게 아니에요. 구체적인 결과를 팔아요.</p>
+  <cite>— 영상 00:33</cite>
+</blockquote>
+<h3>값을 받는 방식은 네 가지예요</h3>
+<p>44가지 제안을 돈 받는 방식으로 나눠 봤어요. 처음에 구축비를 받고 매달 월정액을 더하는 방식이 32개로 가장 많아요. 나머지는 월정액만 받거나, 건수로 받거나, 999달러짜리 진단으로 시작해요.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 250" role="img" aria-label="44가지 제안을 돈 받는 방식 네 가지로 나눈 막대 그림"><g id="fig-models"></g></svg>
+  <figcaption>구축비가 있으면 첫 달부터 돈이 들어와요. 월정액은 고객이 남아 있는 동안 쌓여요. 개수는 영상의 제안을 하나씩 세어 나눈 거예요.</figcaption>
+</figure>
+<h3>살 사람은 treg로 찾아요</h3>
+<p>treg는 60곳이 넘는 연락처 서비스를 한 번에 뒤지는 도구예요. MCP(Model Context Protocol)로 클로드에 붙이면 "직원 5~50명인 쇼피파이 쇼핑몰의 대표 메일을 찾아 줘"처럼 말로 시킬 수 있어요. Apollo나 Hunter를 달마다 구독하지 않고, 찾은 만큼만 내요. 발표자는 treg와 아무 관계가 없다고 여러 번 말해요.</p>
+<p>아래 화면 왼쪽이 줄을 그은 기존 서비스의 월 요금이고, 오른쪽이 treg의 값이에요. 확인된 메일 하나에 0.0089달러예요. 그 밑의 작은 글씨에는 100명을 찾는 데 1.76달러가 들었다고 적혀 있어요. 그러니 실제로는 한 명에 2센트쯤으로 잡는 게 맞아요.</p>
+<figure>
+  <img src="assets/frame-012404.webp" alt="왼쪽에 Apollo, Hunter, Clay 같은 서비스 월 요금에 줄을 긋고 오른쪽에 메일당 0.0089달러를 크게 적은 treg 화면">
+  <figcaption>큰 글씨는 가장 싼 경우의 값이에요. 작은 글씨의 실제 사용 예를 함께 보세요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=5044s" target="_blank" rel="noopener">영상 01:24:04에서 보기</a></figcaption>
+</figure>
+<p>찾는 순서는 거의 같아요.</p>
+<ol class="steps">
+  <li><b>업종과 규모로 회사를 골라요</b> — 구글 지도, 쓰는 프로그램, 직원 수로 거르고 사장이나 담당 임원을 찾아요.</li>
+  <li><b>지금 아픈 곳을 보여 주는 신호를 찾아요</b> — 그 일을 할 사람을 뽑는 채용 공고, 낮은 평점, 60일 넘게 멈춘 인스타그램 같은 것들이에요.</li>
+  <li><b>부탁보다 결과물을 먼저 보내요</b> — 그 회사 자료로 만든 샘플을 <span class="term" data-term="콜드 메일" data-en="Cold email" data-desc="아직 아무 관계가 없는 사람에게 처음 보내는 영업 메일이에요. 나라마다 허용 범위가 달라요." data-g="3">콜드 메일</span>에 붙여요.</li>
+  <li><b>관심을 보이면 통화에서 제안해요</b></li>
+</ol>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>한국에서 그대로 따라 하면 법에 걸릴 수 있어요. 정보통신망법 제50조는 메일이나 문자로 광고를 보내려면 받는 사람의 명시적인 사전 동의를 받으라고 해요. 이미 거래한 고객에게 같은 종류의 상품을 알리는 경우 같은 예외가 있을 뿐이에요.</p>
+  <p>영상의 콜드 메일은 미국 고객을 전제로 해요. 국내 업체에 보내기 전에는 최신 안내를 꼭 확인하세요.</p>
+  <p class="cite">출처: <a href="https://www.law.go.kr/LSW/lsLinkCommonInfo.do?ancYnChk=&amp;chrClsCd=010202&amp;lsJoLnkSeq=1025057211" target="_blank" rel="noopener">국가법령정보센터 — 정보통신망법 제50조</a></p>
+</aside>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>treg 값은 자주 바뀌어요. 2026년 12월에 확인한 공식 페이지는 가장 싼 메일 찾기를 0.0005달러로 적었어요. 같은 페이지의 사용 예에서는 쓸 수 있는 메일 하나에 0.029달러가 들었어요. 모두 treg가 스스로 잰 숫자예요.</p>
+  <p class="cite">출처: <a href="https://treg.to/people-search" target="_blank" rel="noopener">treg — People search</a></p>
+</aside>
+</section>
+
+<section id="s2">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=82s" target="_blank" rel="noopener">01:22</a>
+  <h2>처음 팔기 쉬운 다섯 가지</h2>
+<p>첫 묶음 다섯 개는 설정이 단순하고 설명하기 쉬워요. 발표자는 이 가운데 OpenSEO를 누구나 시작하기 좋은 제안으로 꼽아요.</p>
+<p>먼저 카드 읽는 법부터 볼게요. 노랑은 도구가 하는 일, 파랑은 파는 것, 초록은 고객이 얻는 것, 보라는 살 사람이에요. 오른쪽에는 가격과 고객 찾는 순서, 예시 매출이 있어요.</p>
+<figure>
+  <img src="assets/frame-0220.webp" alt="Scrapling 가격 감시 카드. 하는 일, 파는 것, 얻는 것, 살 사람이 색 상자로 나뉘고 오른쪽에 구축비 500달러와 월 300달러가 적힘">
+  <figcaption>44가지 제안이 모두 이 틀로 정리돼 있어요. 초록 칸의 결과가 영업할 때 먼저 꺼낼 말이에요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=140s" target="_blank" rel="noopener">영상 02:20에서 보기</a></figcaption>
+</figure>
+<h3>Scrapling: 경쟁사 가격·재고 리포트</h3>
+<p>웹 페이지를 긁어 오는 무료 도구예요. 봇 차단을 피하고 사이트 구조가 바뀌어도 계속 돌아간다는 점이 다른 <span class="term" data-term="스크래핑" data-en="Web scraping" data-desc="웹 페이지에 있는 정보를 프로그램으로 긁어 모으는 일이에요. 사이트 약관이 막는 경우가 있어서 공개된 페이지만 다루는 게 기본이에요." data-g="4">스크래핑</span> 도구와 달라요. 이걸로 경쟁사 5곳의 가격과 재고를 구글 시트에 모으고, 값이 내려가거나 품절되면 알려 줘요. 고객은 경쟁사 움직임을 보고 바로 값을 고칠 수 있어요. 말로는 '몇 분 안에' 안다고 했지만 슬라이드에는 '하루 안에'라고 적혀 있어요. 약속할 때는 슬라이드 쪽이 안전해요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 경쟁사가 값을 내린 화면 캡처. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=82s" target="_blank" rel="noopener">영상 01:22</a></p>
+
+<h3>Dify: 회사 규정집 챗봇</h3>
+<p>코드 없이 챗봇을 만드는 도구예요. 회사의 업무 절차서와 규정집, 가격표를 넣어 두면 신입이 사장 대신 챗봇에게 물어봐요. 문서가 바뀔 때마다 다시 넣어 주는 일이 월정액의 근거예요. 채용 공고를 3개 이상 낸 회사를 찾으면 지금 교육 부담을 겪는 곳을 고를 수 있어요.</p>
+<p><b>첫 연락 때 보내는 것</b>: "직원이 규정집에 이미 있는 걸 얼마나 자주 묻나요?". <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=285s" target="_blank" rel="noopener">영상 04:45</a></p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Dify는 조건이 붙은 라이선스를 써요. 허락 없이 한 서버에 여러 고객의 작업 공간을 두고 운영할 수 없고, 화면의 로고도 지우면 안 돼요. 영상이 말한 대로 고객마다 하나씩 따로 두는 게 맞는 방법이에요.</p>
+  <p class="cite">출처: <a href="https://github.com/langgenius/dify/blob/main/LICENSE" target="_blank" rel="noopener">Dify LICENSE</a></p>
+</aside>
+
+<h3>OpenSEO: 검색 순위 성적표</h3>
+<p>유료 검색 분석 도구인 Semrush를 월 10달러 정도로 대신해요. 발표자는 초보자에게 가장 쉬운 제안으로 꼽았어요. 먼저 499달러짜리 진단을 팔고, 그다음 매달 두 쪽짜리 성적표로 이어 가요. 성적표에는 키워드 30개 순위, 구글 클릭 수, 경쟁사 3곳 비교, 구글 업체 정보 점검, 고칠 점 3가지가 들어가요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 그 업체 사이트를 먼저 돌려 본 최악의 결과 3가지. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=491s" target="_blank" rel="noopener">영상 08:11</a></p>
+<p>아래는 저장소 소개에 나온 화면이에요. 왼쪽 표에 키워드가 줄줄이 나오고, 오른쪽 그래프에 검색량 흐름이 보여요.</p>
+<figure>
+  <img src="assets/frame-0840.webp" alt="OpenSEO 저장소 소개 글과 키워드 조사 화면. 왼쪽은 키워드 표, 오른쪽은 선 그래프">
+  <figcaption>이 화면을 고객에게 넘기지 않고, 두 쪽짜리 성적표로 바꿔서 파는 게 핵심이에요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=520s" target="_blank" rel="noopener">영상 08:40에서 보기</a></figcaption>
+</figure>
+
+<h3>OpenShorts: 긴 영상을 쇼츠로</h3>
+<p>긴 영상에서 좋은 장면을 골라 세로로 자르고 자막을 붙여요. 에피소드 하나로 클립 8~10개를 만들고 틱톡·릴스·쇼츠에 예약까지 해 줘요. 비슷한 유료 도구 Opus Clip이 월 29달러인데도 팔리는 이유가 있어요. 파는 게 소프트웨어가 아니라 고르고 올리는 일이기 때문이에요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 최근 에피소드로 만든 무료 클립 3개. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=691s" target="_blank" rel="noopener">영상 11:31</a></p>
+<p>왼쪽이 두 사람이 앉은 원래 가로 영상이고, 오른쪽이 결과예요. 두 사람을 위아래로 쌓고 가운데에 자막을 넣었어요.</p>
+<figure>
+  <img src="assets/frame-1200.webp" alt="OpenShorts 저장소의 전후 비교. 왼쪽은 가로 대담 영상, 오른쪽은 두 사람을 위아래로 쌓고 자막을 넣은 세로 영상">
+  <figcaption>화면을 그냥 줄이지 않고 인물을 다시 배치해요. 어떤 장면을 올릴지는 사람이 골라요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=720s" target="_blank" rel="noopener">영상 12:00에서 보기</a></figcaption>
+</figure>
+
+<h3>Presenton: 제안서 자동 제작</h3>
+<p>양식이나 문서를 회사 템플릿에 맞춘 파워포인트로 바꿔 주는 도구예요. 영업 담당자가 빈칸 몇 개만 채우면 제안서가 나와요. 통화 녹음을 넘겨 자동으로 만들게 할 수도 있어요. 사흘씩 걸리던 제안서가 당일에 나가니 매출과 바로 이어져요. 그래서 구축비를 높게 불러도 된다고 해요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 통화 중에 그 회사의 지난 제안서를 눈앞에서 다시 만들기. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=859s" target="_blank" rel="noopener">영상 14:19</a></p>
+<h3>한눈에 비교</h3>
+<p>고객을 채웠을 때의 금액은 모두 영상이 든 예시예요. 이름을 누르면 깃허브 저장소로 가요.</p>
+<div class="table-scroll"><table>
+<thead><tr><th>저장소</th><th>누구에게 파나요</th><th>받는 값</th><th>내 비용</th><th>영상의 예시</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/D4Vinci/Scrapling" target="_blank" rel="noopener">Scrapling</a></td><td>상품 50~500개, 연 매출 100만~1,000만 달러인 쇼피파이·DTC(Direct to Consumer) 브랜드</td><td>$500 + 월 $300</td><td>월 약 $40 (<span class="term" data-term="프록시" data-en="Proxy" data-desc="내 컴퓨터 대신 접속해 주는 중간 서버예요. 많은 페이지를 확인할 때 한곳에서 몰려 보이지 않게 해 줘요." data-g="12">프록시</span>·작은 서버)</td><td>10곳 = 월 $3,000, 관리 월 10시간</td></tr>
+<tr><td><a href="https://github.com/langgenius/dify" target="_blank" rel="noopener">Dify</a></td><td>직원 20~100명이고 사람이 자주 바뀌는 서비스업 (방문 수리, 부동산 관리, 보험, 인력 파견)</td><td>$1,500 + 월 $250</td><td>고객이 Dify Cloud 월 $59 부담</td><td>10곳 = 구축비 $15,000 + 월 $2,500</td></tr>
+<tr><td><a href="https://github.com/every-app/open-seo" target="_blank" rel="noopener">OpenSEO</a></td><td>이미 SEO(Search Engine Optimization)나 광고에 돈을 쓰지만 보고는 못 받는 동네 업체 (치과, 법률사무소, 냉난방, <span class="term" data-term="메디스파" data-en="Med spa" data-desc="피부 관리나 보톡스처럼 가벼운 미용 시술을 하는 미국식 클리닉이에요. 객단가가 높아서 이 영상에 자주 나오는 고객이에요." data-g="9">메디스파</span>)</td><td>월 $199 (진단 $499로 시작)</td><td>월 $10 미만, 고객당 월 1시간</td><td>10곳 = 월 $1,990, 월 10시간</td></tr>
+<tr><td><a href="https://github.com/mutonby/openshorts" target="_blank" rel="noopener">OpenShorts</a></td><td>긴 영상은 찍는데 쇼츠가 없는 전문가 (공인중개사, 변호사, 코치, 팟캐스트 진행자)</td><td>월 $400 (에피소드 4편)</td><td>편당 몇 센트, 고객당 월 3시간</td><td>10명 = 월 $4,000, 월 30시간</td></tr>
+<tr><td><a href="https://github.com/presenton/presenton" target="_blank" rel="noopener">Presenton</a></td><td>맞춤 제안서를 월 20건 넘게 보내는 영업팀 (시공, 대행사, 인력 파견, 행사, 상업용 부동산)</td><td>$2,500 + 월 $200</td><td>영상에서 따로 말하지 않음</td><td>4곳 = 구축비 $10,000 + 월 $800</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="s3">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=1006s" target="_blank" rel="noopener">16:46</a>
+  <h2>회사 안쪽 일을 덜어 주는 여덟 가지</h2>
+<p>둘째 묶음은 회사 안쪽 일을 다뤄요. 보안, 영업 준비, 숫자 확인, 서류, 수금처럼 늘 밀리는 일이에요. 구축비가 2,000달러 이상인 제안이 셋 있어요.</p>
+<h3>VoiceStudio: 스페인어 채널 통째로 만들기</h3>
+<p>목소리를 복제하고 영상을 더빙하는 도구예요. ElevenLabs의 무료 대안이고 내 컴퓨터에서 돌아가요. 이미 만든 영상을 크리에이터 본인 목소리의 스페인어판으로 바꾸고, 자막을 붙여 새 채널에 올려 줘요. 본인 목소리 복제는 서면 동의를 받은 뒤에만 해요. 첫 샘플은 다른 목소리로 만들어요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 인기 영상 60초를 스페인어로 더빙한 샘플. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=1006s" target="_blank" rel="noopener">영상 16:46</a></p>
+
+<h3>Security Audit Skill: AI로 만든 앱 보안 점검</h3>
+<p>클라우드플레어가 공개한 스킬로, 클로드 코드를 보안 점검자로 바꿔요. <span class="term" data-term="바이브 코딩" data-en="Vibe coding" data-desc="코드를 직접 쓰지 않고 AI에게 말로 시켜 앱을 만드는 방식이에요. 만든 사람도 코드를 모르니 보안 구멍을 놓치기 쉬워요." data-g="5">바이브 코딩</span>으로 만든 앱에서 드러난 API(Application Programming Interface) 키나 열린 데이터베이스를 먼저 찾아 주는 게 상품이에요. 고객은 쉬운 말로 쓴 보고서와 고칠 목록을 받아요. 서면 허락 없이는 운영 중인 앱을 절대 시험하지 않는 게 조건이에요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 'AI로 만든 앱의 구멍 7가지' 무료 점검표. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=1173s" target="_blank" rel="noopener">영상 19:33</a></p>
+<p>화면의 'What it does' 아래를 보세요. 조사, 구멍 찾기, 후보 검증, 결과 정리, 독립 확인 순으로 이어져요. 찾은 구멍을 다른 에이전트가 반박해 본 뒤에야 보고서에 올려요.</p>
+<figure>
+  <img src="assets/frame-1946.webp" alt="클라우드플레어 security-audit-skill 저장소 첫 화면. 여섯 단계 점검 과정이 번호로 적혀 있음">
+  <figcaption>발견한 것을 다시 검증하는 단계가 따로 있어서 고객에게 내밀 근거가 생겨요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=1186s" target="_blank" rel="noopener">영상 19:46에서 보기</a></figcaption>
+</figure>
+
+<h3>Knowledge Work Plugins: 영업팀용 클로드 세팅</h3>
+<p>앤트로픽이 직접 공개한 클로드 코워크용 플러그인 모음이에요. 영업 플러그인을 고객의 CRM(Customer Relationship Management)과 영업 방식에 맞춰 연결해 줘요. 통화 준비가 20분에서 2분으로 줄고, 후속 메일이 당일에 나가요. 월요일마다 진행 중인 거래도 정리해 줘요. 영업팀이 끝나면 마케팅이나 재무 부서로 넓혀 구축비를 또 받을 수 있어요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 그 회사를 주제로 쓴 통화 준비 자료 한 장. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=1345s" target="_blank" rel="noopener">영상 22:25</a></p>
+
+<h3>Agent Reach: 살 사람 알림</h3>
+<p>클로드 코드가 레딧, X, 유튜브, 링크드인 채용 글을 읽게 해 주는 도구예요. 고객이 파는 것을 찾는 글을 매일 5개 골라 답글 초안과 함께 보내 줘요. 경쟁사의 어떤 점이 불만인지도 같이 알 수 있어요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 최근 7일 동안 그 상품을 찾는 실제 글 5개. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=1530s" target="_blank" rel="noopener">영상 25:30</a></p>
+<p>카드 오른쪽 아래의 다섯째 줄을 눈여겨보세요. 로그인 계정을 따로 쓰고, X는 아직 실험 단계라고 적혀 있어요. 말로는 설명하지 않은 부분이에요.</p>
+<figure>
+  <img src="assets/frame-2630.webp" alt="Agent Reach 카드. 구축비 500달러와 월 400달러, 최근 7일의 글 5개를 뽑아 보내는 고객 찾기 순서가 적힘">
+  <figcaption>평소 쓰는 계정을 걸면 막힐 위험이 있으니 전용 계정을 쓰라는 뜻으로 읽을 수 있어요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=1590s" target="_blank" rel="noopener">영상 26:30에서 보기</a></figcaption>
+</figure>
+
+<h3>Metabase: 사장님 숫자판</h3>
+<p>흩어진 데이터를 한 화면의 그래프로 모으는 도구예요. 회계 프로그램, CRM, 광고 계정을 연결해 핵심 숫자 5~10개를 보여 주고, 월요일마다 요약 메일을 보내요. 감이 아니라 현금, 계약률, 마진을 보고 결정하게 해 주는 일이에요. '보고서 분석가' 채용 공고를 낸 회사가 첫 후보예요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 월요일마다 보는 숫자 5개를 물어보고 무료 시안 만들기. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=1687s" target="_blank" rel="noopener">영상 28:07</a></p>
+<p>아래는 Metabase로 만든 예시 화면이에요. 매출 숫자와 막대, 지도, 추세선이 한 장에 모여 있어요. 고객에게는 이보다 적은 5~10개 숫자만 보여 주면 돼요.</p>
+<figure>
+  <img src="assets/frame-2828.webp" alt="Metabase 예시 대시보드. 원형 그래프, 막대그래프, 미국 지도, 추세선이 한 화면에 있음">
+  <figcaption>사장이 월요일에 확인하던 숫자를 이 한 장으로 옮기는 일을 팔아요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=1708s" target="_blank" rel="noopener">영상 28:28에서 보기</a></figcaption>
+</figure>
+
+<h3>Paperless-ngx: 종이 없는 사무실</h3>
+<p>종이 서류를 스캔해 읽고, 분류표를 붙이고, 전체 검색이 되게 만드는 도구예요. 30일 안에 옛 서류를 디지털로 옮기고 클로드로 질문할 수 있게 해 줘요. 파일을 10초 만에 찾고, 불이나 물난리에도 기록이 남아요. 스캔 작업 자체는 사람을 따로 써도 돼요.</p>
+<p><b>첫 연락 때 보내는 것</b>: "2021년 서류 하나 찾는 데 얼마나 걸려요?". <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=1835s" target="_blank" rel="noopener">영상 30:35</a></p>
+
+<h3>Invoice Ninja: 밀린 대금 빨리 받기</h3>
+<p>청구서와 견적, 온라인 결제를 다루는 도구예요. 결제 링크가 붙은 청구서를 보내고 3일, 7일, 14일, 30일째에 독촉 메일을 보내요. 그래도 안 내면 클로드가 더 단호한 메일 초안을 써요. 매주 누가 얼마를 밀렸는지도 정리해 줘요. 이 도구는 라이선스를 꼭 확인해야 해요. 이 섹션 끝에 따로 적었어요.</p>
+<p><b>첫 연락 때 보내는 것</b>: "지금 60일 넘은 <span class="term" data-term="미수금" data-en="Accounts receivable" data-desc="일이나 물건은 이미 넘겼는데 아직 못 받은 돈이에요. 오래 밀릴수록 받기 어려워져요." data-g="6">미수금</span>이 얼마예요?". <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=1986s" target="_blank" rel="noopener">영상 33:06</a></p>
+
+<h3>Dub: 전단·현수막 성적표</h3>
+<p>짧은 링크와 QR(Quick Response) 코드를 만들고 클릭과 구매를 추적해요. 우편물, 마당 표지판, 트럭 광고마다 다른 QR을 붙이고 어느 쪽이 손님을 데려왔는지 매달 알려 줘요. 직접 서버에 올리면 오히려 비싸질 수 있어서 이 제안만 유료 클라우드를 쓰라고 해요. 인쇄소가 자기 상표로 되팔게 하는 길도 있어요.</p>
+<p><b>첫 연락 때 보내는 것</b>: "지난 우편 광고 3번 중 돈이 된 건 뭐예요?". <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=2134s" target="_blank" rel="noopener">영상 35:34</a></p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Invoice Ninja는 엄밀히 말해 오픈소스가 아니라 <span class="term" data-term="소스 공개 소프트웨어" data-en="Source-available software" data-desc="코드는 볼 수 있지만 되팔기 같은 쓰임을 제한하는 소프트웨어예요. 오픈소스와 비슷해 보여도 상업 이용 조건이 달라요." data-g="10">소스 공개 소프트웨어</span>예요. Elastic License 2.0을 쓰는데, 이 라이선스는 소프트웨어의 주요 기능을 제삼자에게 호스팅·관리형 서비스로 제공하는 걸 금지해요.</p>
+  <p>그래서 내 서버 하나에 여러 고객을 올려 월정액을 받는 방식은 위험해요. 고객 명의의 서버에 설치만 도와주는 것도 되는지는 제작사에 물어보는 게 안전해요.</p>
+  <p class="cite">출처: <a href="https://github.com/invoiceninja/invoiceninja/blob/v5-stable/LICENSE" target="_blank" rel="noopener">Invoice Ninja LICENSE</a></p>
+</aside>
+<h3>한눈에 비교</h3>
+<p>고객을 채웠을 때의 금액은 모두 영상이 든 예시예요. 이름을 누르면 깃허브 저장소로 가요.</p>
+<div class="table-scroll"><table>
+<thead><tr><th>저장소</th><th>누구에게 파나요</th><th>받는 값</th><th>내 비용</th><th>영상의 예시</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/debpalash/VoiceStudio" target="_blank" rel="noopener">VoiceStudio</a></td><td>구독자 1만~25만 명인 사업·금융·운동 분야 유튜버와 강사</td><td>$1,000 + 월 $750 (영상 8편까지)</td><td>$0 (내 컴퓨터에서 실행)</td><td>6명 = 월 $4,500 + 구축비 $6,000</td></tr>
+<tr><td><a href="https://github.com/cloudflare/security-audit-skill" target="_blank" rel="noopener">Security Audit Skill</a></td><td>유료 사용자가 있는 비개발자 창업자 (Lovable, Bolt, Replit, Cursor로 만든 앱)</td><td>건당 $1,500 + 월 $300 (새 버전마다 재점검)</td><td>건당 $20~60 (클로드 사용료)</td><td>월 4건 = $6,000 + 월정액 5곳 $1,500</td></tr>
+<tr><td><a href="https://github.com/anthropics/knowledge-work-plugins" target="_blank" rel="noopener">Knowledge Work Plugins</a></td><td>HubSpot이나 Close를 쓰는 영업 인원 3~15명의 B2B(Business to Business) 회사</td><td>부서당 $2,500 + 월 $500</td><td>$0 (클로드 요금은 고객 부담)</td><td>4곳 = 월 $2,000 + 구축비 $10,000</td></tr>
+<tr><td><a href="https://github.com/Panniantong/Agent-Reach" target="_blank" rel="noopener">Agent Reach</a></td><td>직원 5~50명인 SaaS 회사, 대행사, 틈새 쇼핑몰</td><td>$500 + 월 $400</td><td>월 약 $10</td><td>10곳 = 월 $4,000 + 구축비 $5,000</td></tr>
+<tr><td><a href="https://github.com/metabase/metabase" target="_blank" rel="noopener">Metabase</a></td><td>연 매출 200만~2,000만 달러, 직원 20~100명 (시공, 여러 지점을 둔 병원, 유통, 제조)</td><td>$2,500 + 월 $400</td><td>월 약 $20</td><td>5곳 = 월 $2,000 + 구축비 $12,500</td></tr>
+<tr><td><a href="https://github.com/paperless-ngx/paperless-ngx" target="_blank" rel="noopener">Paperless-ngx</a></td><td>직원 5~50명인 회계·법률사무소, 부동산 관리, 등기 대행</td><td>$2,000 + 월 $200 (대량 스캔은 실비)</td><td>월 약 $15</td><td>6곳 = 월 $1,200 + 구축비 $12,000</td></tr>
+<tr><td><a href="https://github.com/invoiceninja/invoiceninja" target="_blank" rel="noopener">Invoice Ninja</a></td><td>30일 넘게 밀린 청구액이 5만 달러 이상인 시공·서비스·제조·유통 회사</td><td>$1,000 + 월 $300</td><td>월 약 $10</td><td>8곳 = 월 $2,400 + 구축비 $8,000</td></tr>
+<tr><td><a href="https://github.com/dubinc/dub.link" target="_blank" rel="noopener">Dub</a></td><td>오프라인 광고에 월 3,000달러 넘게 쓰는 방문 서비스 업체, 부동산 팀</td><td>$500 + 월 $250</td><td>Dub 클라우드 요금</td><td>10곳 = 월 $2,500 + 구축비 $5,000</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="s4">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=2297s" target="_blank" rel="noopener">38:17</a>
+  <h2>매출과 입력 일을 맡는 여덟 가지</h2>
+<p>셋째 묶음은 매출과 바로 이어지는 일과, 사람 손을 많이 타는 입력 일을 다뤄요. 그래서 상대에게 먼저 전화해 보거나 샘플을 만들어 보내는 방법이 잘 먹혀요.</p>
+<h3>listmonk: 떠난 손님 다시 부르기</h3>
+<p>Mailchimp 같은 메일 발송 도구의 무료판이에요. 메일 3통짜리 복귀 제안을 보내고, 그 뒤로 매달 두 번 전체 고객에게 캠페인을 돌려요. 명단은 고객이 이미 돈 들여 모아 둔 거예요. 그래서 새 손님을 찾는 것보다 설득이 쉬워요. 구글 후기 300개 이상인 업체부터 찾아요.</p>
+<p><b>첫 연락 때 보내는 것</b>: "후기가 400개면 고객은 수천 명일 텐데, 메일을 안 보내시네요". <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=2297s" target="_blank" rel="noopener">영상 38:17</a></p>
+
+<h3>Postiz: 소셜 미디어 대신 올리기</h3>
+<p>인스타그램, 페이스북, 링크드인을 달력 하나로 예약하는 도구예요. 클로드가 고객 말투로 쓴 글을 매달 12~16개 올리고 성과 보고서를 보내요. 처음에 할 일이 적어서 구축비는 낮게 잡았어요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 60일 넘게 멈춘 피드 캡처와 미리 쓴 게시물 3개. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=2522s" target="_blank" rel="noopener">영상 42:02</a></p>
+
+<h3>WhisperX: 전화 응대 성적표</h3>
+<p>통화 녹음을 글로 옮기면서 누가 말했는지 나눠 주는 도구예요. 클로드가 그 글을 채점해요. 예약으로 이어진 비율, 놓친 추가 판매, 직원별 조언이 매주 나가요. 일반 회의록 도구와 다른 점은 이 해석이에요. 매출과 바로 이어져서 고객이 잘 떠나지 않는다고 해요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 직접 손님처럼 전화해 보고 만든 성적표. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=2659s" target="_blank" rel="noopener">영상 44:19</a></p>
+<p>카드의 파란 칸이 매주 보내는 성적표의 내용이에요. 예약률, 놓친 추가 판매, 직원별 조언이 들어가요. 오른쪽 목록의 마지막이 '직접 전화해 보고 그 통화의 성적표를 보낸다'예요.</p>
+<figure>
+  <img src="assets/frame-4517.webp" alt="WhisperX 통화 성적표 카드. 구축비 500달러와 월 500달러, 전화를 걸어 보고 성적표를 보내는 순서가 적힘">
+  <figcaption>고객이 받을 결과물을 그 회사 통화로 미리 보여 줘요. 통화 녹음 규정은 지역마다 다르니 먼저 확인하세요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=2717s" target="_blank" rel="noopener">영상 45:17에서 보기</a></figcaption>
+</figure>
+
+<h3>Pipecat: 밤에 전화 받는 AI</h3>
+<p>실시간 음성 상담원을 만드는 개발 틀이에요. Vapi나 Bland 같은 유료 서비스를 내 서버에서 대신해요. 영업시간이 끝난 뒤 전화를 받아 급한 정도를 묻고, 예약하거나 사람에게 넘기고, 사장에게 문자로 요약해 줘요. 먼저 받는 업체가 가져가던 긴급 일감을 지키는 셈이에요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 밤 9시에 걸어 본 전화의 음성 사서함 녹음. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=2807s" target="_blank" rel="noopener">영상 46:47</a></p>
+<p>카드 부제가 이 제안을 한 줄로 설명해요. 아무도 안 받는 밤 9시 긴급 전화를 받는다는 거예요. 가격 칸에는 통화료가 따로라고 적혀 있어요.</p>
+<figure>
+  <img src="assets/frame-4747.webp" alt="Pipecat AI 접수원 카드. 구축비 1,500달러와 월 400달러, 통화료는 분당 10~15센트 실비라고 적힘">
+  <figcaption>통화료를 월정액에 넣지 않아야 전화가 몰려도 손해를 보지 않아요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=2867s" target="_blank" rel="noopener">영상 47:47에서 보기</a></figcaption>
+</figure>
+
+<h3>Docling: 청구서 입력 없애기</h3>
+<p>IBM(International Business Machines)이 만든 문서 변환 도구예요. PDF(Portable Document Format)와 스캔, 사진을 AI가 읽을 수 있는 데이터로 바꿔요. 청구서를 회계 프로그램에 넣을 때 클로드가 거래처와 계정을 나누고, 사람이 마지막에 승인해요. 경리나 자료 입력 직원을 뽑는 회사가 첫 후보예요. 실제 청구서 대신 가짜 샘플을 받는 게 좋아요.</p>
+<p><b>첫 연락 때 보내는 것</b>: "샘플 청구서 10장을 주면 10분 만에 표로 채워 드릴게요". <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=2952s" target="_blank" rel="noopener">영상 49:12</a></p>
+
+<h3>ComfyUI: 상품 이미지 세트</h3>
+<p>이미지를 만드는 과정을 블록처럼 이어 붙이는 도구예요. 한번 짜 두면 같은 작업을 되풀이할 수 있어요. 실제 상품 사진을 바탕으로 생활 장면과 설명 이미지를 만들어 48시간쯤이면 넘겨요. 상품이 있는 그대로 보여야 한다는 조건이 중요해요. 큰 브랜드 하나가 새 상품을 계속 내면 그곳만으로 월 10세트의 절반을 채울 수 있어요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 대표 이미지 한 장을 무료로 새로 만들어 보내기. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=3108s" target="_blank" rel="noopener">영상 51:48</a></p>
+<p>상자를 선으로 이은 화면이 복잡해 보이지만, 왼쪽에서 조건을 넣으면 오른쪽에 그림이 나오는 흐름이에요. 발표자도 보기보다 어렵지 않다고 해요.</p>
+<figure>
+  <img src="assets/frame-5208.webp" alt="ComfyUI 저장소의 작업 화면. 여러 상자가 선으로 이어지고 오른쪽 끝에 여우 그림이 나옴">
+  <figcaption>한번 짠 흐름을 상품마다 다시 쓰니까 세트당 비용이 몇 달러로 떨어져요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=3128s" target="_blank" rel="noopener">영상 52:08에서 보기</a></figcaption>
+</figure>
+
+<h3>Browser Use: 건축 허가 추적</h3>
+<p>AI가 사람처럼 웹사이트에 로그인하고 클릭하게 하는 도구예요. 연결 기능이 없는 관청 사이트도 다룰 수 있어요. 매일 허가 상태를 확인해 표를 고치고, 바뀌면 담당자에게 문자를 보내요. 허가가 난 날 바로 검사를 잡으면 공사를 하루 이틀 일찍 시작할 수 있어요.</p>
+<p><b>첫 연락 때 보내는 것</b>: "관청 사이트 확인에 주당 몇 시간 쓰세요?". <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=3260s" target="_blank" rel="noopener">영상 54:20</a></p>
+
+<h3>Financial Services: 회사 매각 자료 묶음</h3>
+<p>앤트로픽이 공개한 금융용 에이전트와 스킬 모음이에요. 사업체를 팔 때 쓰는 상세 소개서, 이름을 가린 짧은 소개서, 살 만한 회사 목록의 초안을 만들어요. 중개인은 검토하고 고치기만 하면 돼요. 발표자는 이 서비스를 실제로 3,000달러에 팔아 봤다고 해요. 다만 그때는 이 저장소가 아니라 맞춤 GPT(Generative Pre-trained Transformer)를 썼어요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 공개된 매물 소개서 하나를 무료로 다시 써서 보내기. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=3388s" target="_blank" rel="noopener">영상 56:28</a></p>
+<h3>한눈에 비교</h3>
+<p>고객을 채웠을 때의 금액은 모두 영상이 든 예시예요. 이름을 누르면 깃허브 저장소로 가요.</p>
+<div class="table-scroll"><table>
+<thead><tr><th>저장소</th><th>누구에게 파나요</th><th>받는 값</th><th>내 비용</th><th>영상의 예시</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/knadh/listmonk" target="_blank" rel="noopener">listmonk</a></td><td>지난 고객 2,000명 이상이 쌓인 치과, 냉난방, 메디스파, 헬스장</td><td>$750 + 월 $400</td><td>월 약 $15</td><td>10곳 = 월 $4,000, 월 15시간</td></tr>
+<tr><td><a href="https://github.com/gitroomhq/postiz-app" target="_blank" rel="noopener">Postiz</a></td><td>마지막 글이 몇 달 전인 메디스파, 헬스장, 공인중개사, 식당</td><td>$250 + 월 $500</td><td>월 약 $10 (서버 하나로 전 고객)</td><td>10곳 = 월 $5,000, 월 30시간</td></tr>
+<tr><td><a href="https://github.com/m-bain/whisperX" target="_blank" rel="noopener">WhisperX</a></td><td>전화 받는 직원이 2~5명이고 이미 통화를 녹음하는 방문 서비스·자동차 정비 업체</td><td>$500 + 월 $500</td><td>월 약 $20 (GPU(Graphics Processing Unit) 사용료)</td><td>8곳 = 월 $4,000, 월 16시간</td></tr>
+<tr><td><a href="https://github.com/pipecat-ai/pipecat" target="_blank" rel="noopener">Pipecat</a></td><td>긴급 전화로 먹고사는 배관, 냉난방, 차고 문, 열쇠, 견인 업체</td><td>$1,500 + 월 $400</td><td>통화료 분당 10~15센트는 실비 청구</td><td>6곳 = 월 $2,400 + 구축비 $9,000</td></tr>
+<tr><td><a href="https://github.com/docling-project/docling" target="_blank" rel="noopener">Docling</a></td><td>매입 청구서가 많은 시공사, 여러 고객에게 되팔 수 있는 기장 사무소</td><td>$1,500 + 월 $300 (300건 초과분은 건당 $1)</td><td>영상에서 따로 말하지 않음</td><td>8곳 = 월 $2,400 + 구축비 $12,000</td></tr>
+<tr><td><a href="https://github.com/Comfy-Org/ComfyUI" target="_blank" rel="noopener">ComfyUI</a></td><td>상품 10개 이상인데 사진이 흰 배경뿐이거나 7장이 안 되는 아마존·쇼피파이 브랜드</td><td>세트당 $750 (이미지 7장)</td><td>세트당 몇 달러 (GPU 대여)</td><td>월 10세트 = $7,500</td></tr>
+<tr><td><a href="https://github.com/browser-use/browser-use" target="_blank" rel="noopener">Browser Use</a></td><td>여러 도시에 허가 20건 이상을 걸어 둔 건설, 리모델링, 수영장, 태양광 업체</td><td>$1,500 + 월 $250</td><td>월 약 $30 (AI 사용료·서버)</td><td>8곳 = 월 $2,000 + 구축비 $12,000</td></tr>
+<tr><td><a href="https://github.com/anthropics/financial-services" target="_blank" rel="noopener">Financial Services</a></td><td>매물을 해마다 5건 이상 다루는 사업체 중개인, 소형 M&A 자문사</td><td>건당 $1,000</td><td>클로드 구독료</td><td>월 3건 = $3,000</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="s5">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=3524s" target="_blank" rel="noopener">58:44</a>
+  <h2>진단부터 팔고 이어 가는 일곱 가지</h2>
+<p>넷째 묶음은 저장소보다 먼저 파는 상품 하나로 시작해요. 999달러짜리 진단이에요. 발표자는 2026년에 이걸 약 1,000달러씩 25건 팔았다고 해요. 이 영상에서 실제 판매 실적을 밝힌 몇 안 되는 상품이에요.</p>
+<p>화면 위쪽이 순서예요. 상대가 제안 하나에 관심을 보이면 진단을 권하고, 두 시간 동안 문제 3~5개를 찾고, 그다음 저장소 제안과 나머지를 팔아요. 아래 빨간 칸과 초록 칸은 저장소부터 팔 때와 진단부터 팔 때를 비교해요.</p>
+<figure>
+  <img src="assets/frame-5910.webp" alt="진단 먼저 슬라이드. 관심, 999달러 진단, 두 시간에 문제 3~5개 찾기, 저장소 제안 판매 순서와 두 방식의 비교">
+  <figcaption>저장소부터 팔면 문제를 바깥에서 짐작해야 해요. 진단부터 팔면 돈을 받으며 문제를 찾고, 월 1,000~2,000달러 계약으로 이어질 수 있어요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=3550s" target="_blank" rel="noopener">영상 59:10에서 보기</a></figcaption>
+</figure>
+<h3>Firecrawl: 경쟁사 소식지</h3>
+<p>웹사이트를 AI가 읽기 좋은 글로 바꿔 주는 서비스예요. 경쟁사 페이지 20~30개를 매일 지켜보고, 무엇이 바뀌었고 왜 중요한지 클로드가 정리해요. 고객은 일주일에 5분만 읽으면 돼요. 직원 20~200명에 마케팅 담당자가 있는 회사를 노려요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 경쟁사 3곳을 다룬 무료 소식지 1회분. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=3574s" target="_blank" rel="noopener">영상 59:34</a></p>
+
+<h3>Chatwoot: 메시지함 하나로 합치기</h3>
+<p>웹 채팅, 왓츠앱, 인스타그램, 페이스북, 메일, 문자를 한 화면에 모아요. 자주 쓰는 답변과 자동 배정도 넣어 줘요. 누가 언제 뭐라고 답했는지 기록이 남아서 빠뜨리는 문의가 없어져요. 홈페이지에 채팅 창이 없는 곳이 첫 후보예요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 인스타그램으로 문의해 보고 답이 오기까지 잰 시간. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=3824s" target="_blank" rel="noopener">영상 01:03:44</a></p>
+<p>아래 검은 화면 아랫부분이 실제 메시지함이에요. 왼쪽에 대화 목록, 가운데에 주고받은 말, 오른쪽에 고객 정보가 있어요.</p>
+<figure>
+  <img src="assets/frame-010643.webp" alt="Chatwoot 저장소 소개와 메시지함 화면. 대화 목록, 대화 내용, 고객 정보가 세 칸으로 나뉨">
+  <figcaption>어느 앱으로 온 문의든 이 목록 하나에 쌓여요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=4003s" target="_blank" rel="noopener">영상 01:06:43에서 보기</a></figcaption>
+</figure>
+
+<h3>Twenty: 엑셀에서 CRM으로 옮기기</h3>
+<p>고객과 거래를 관리하는 CRM이에요. 흩어진 자료를 깨끗하게 옮기고, 항목과 진행 단계를 짜고, 메일을 연결해요. MCP로 클로드와 이으면 사장이 "멈춘 거래가 뭐야?"라고 물어볼 수 있어요. Pipedrive가 한 사람당 39~59달러라서, 여러 명이 쓰면 월 150달러가 싸게 느껴져요.</p>
+<p><b>첫 연락 때 보내는 것</b>: "지금 고객 정보가 어디에 있어요? 엑셀인가요?". <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=4007s" target="_blank" rel="noopener">영상 01:06:47</a></p>
+
+<h3>Activepieces: 60초 안에 답하기</h3>
+<p>Zapier처럼 앱과 앱을 잇는 자동화 도구예요. 직접 서버에 올리면 작업 건수에 따른 요금이 없어요. 홈페이지나 페이스북으로 문의가 오면 60초 안에 맞춤 문자를 보내고, CRM에 적고, 사장에게 알려요. 이런 일을 '<span class="term" data-term="스피드 투 리드" data-en="Speed to lead" data-desc="문의가 들어온 순간부터 첫 답을 할 때까지 걸리는 시간을 줄이는 일이에요. 먼저 답한 업체가 손님을 데려가기 쉬워서 중요하게 봐요." data-g="7">스피드 투 리드</span>'라고 불러요. 문의가 한 달 100건 이상이면 설득이 쉽고, 20~30건이어도 할 만하다고 해요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 문의 양식을 직접 채우고 답이 오기까지 잰 시간. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=4218s" target="_blank" rel="noopener">영상 01:10:18</a></p>
+<p>카드 오른쪽의 셋째, 넷째 줄이 영업 방법이에요. 문의 양식을 채워 보고 시간을 잰 다음, 답이 느리면 그 숫자가 곧 제안이 돼요.</p>
+<figure>
+  <img src="assets/frame-011104.webp" alt="Activepieces 카드. 문의가 오면 60초 안에 문자를 보내는 제안과, 양식을 채우고 답장 시간을 재는 순서가 적힘">
+  <figcaption>"7시간 걸려 답하셨어요"라는 말 한마디가 긴 설명보다 강해요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=4264s" target="_blank" rel="noopener">영상 01:11:04에서 보기</a></figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>영상은 5분 안에 답하면 60분에 답할 때보다 자격 있는 손님으로 이어질 가능성이 21배 높다고 하고, 하버드 비즈니스 스쿨 연구라고 소개해요. 뒤에서는 22배라고도 말해요.</p>
+  <p>원래 연구에서 확인한 내용은 조금 달라요. 21배는 Lead Response Management 연구의 숫자이고, 5분과 30분을 비교한 결과예요. 계약이 21배 늘었다는 뜻도 아니에요. 고객에게 말할 때는 이 조건을 지켜서 인용하세요.</p>
+  <p class="cite">출처: <a href="https://www.leadresponsemanagement.org/lrm_study/" target="_blank" rel="noopener">Lead Response Management Study</a></p>
+</aside>
+
+<h3>HyperFrames: 부동산 매물 릴스</h3>
+<p>HTML(HyperText Markup Language)로 짠 화면을 영상 파일로 만들어요. 클로드 코드가 템플릿을 쓰면, 표의 한 줄이 영상 하나가 돼요. 사진과 가격, 주소가 들어간 30초 세로 영상이 매물이 올라온 날 바로 나와요. 월정액보다는 템플릿을 한번 만들고 건수로 버는 방식이에요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 그 팀의 실제 매물로 만든 릴스 3개. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=4459s" target="_blank" rel="noopener">영상 01:14:19</a></p>
+
+<h3>Formbricks: 작업 뒤 한 줄 설문</h3>
+<p>설문 도구예요. 작업이 끝나면 문자로 질문 하나를 보내요. 영상의 제안은 만족한 손님만 구글 후기로 보내고, 불만인 손님은 사장에게 먼저 알리는 흐름이에요. 매달 손님들이 무슨 말을 하는지도 정리해 줘요. 이 흐름 그대로는 구글 정책에 걸려요. 아래 보충 설명을 꼭 읽어 보세요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 최근 별점 1점 후기 3개와 해결 방법. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=4682s" target="_blank" rel="noopener">영상 01:18:02</a></p>
+<p>카드 제목이 '후기 나눠 보내기'예요. 파란 칸에 만족한 손님은 구글 후기로, 불만인 손님은 사장에게 먼저 보낸다고 적혀 있어요. 문제가 되는 곳이 바로 여기예요.</p>
+<figure>
+  <img src="assets/frame-011934.webp" alt="Formbricks 카드. 만족한 손님은 구글 후기로, 불만 손님은 사장에게 먼저 알린다고 적힘">
+  <figcaption>불만을 빨리 듣는 건 좋지만, 후기 요청을 만족한 손님에게만 하면 안 돼요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=4774s" target="_blank" rel="noopener">영상 01:19:34에서 보기</a></figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>구글은 부정적인 후기를 막거나 긍정적인 후기만 골라 부탁하는 행위를 금지해요. 흔히 <span class="term" data-term="리뷰 게이팅" data-en="Review gating" data-desc="만족한 손님에게만 공개 후기를 부탁하고 불만은 따로 거르는 방식이에요. 구글 정책이 금지해요." data-g="8">리뷰 게이팅</span>이라고 불러요. 고객 업체의 후기가 지워지면 파는 사람도 책임을 피하기 어려워요.</p>
+  <p>고치는 방법은 간단해요. 설문 답과 상관없이 모든 손님에게 같은 후기 링크를 주세요. 불만이 들어오면 사장에게 알리는 기능은 그대로 둬도 돼요.</p>
+  <p class="cite">출처: <a href="https://support.google.com/contributionpolicy/answer/7400114?hl=en" target="_blank" rel="noopener">Google — 금지 및 제한된 콘텐츠 정책</a></p>
+</aside>
+
+<h3>Documenso: 계약서 자동 작성과 서명</h3>
+<p>DocuSign을 대신하는 전자 서명 도구예요. 자주 쓰는 계약서 5개를 템플릿으로 만들고, 입력 양식을 채우면 계약서가 알아서 완성돼 나가요. 서명 순서도 정할 수 있어요. 상담 통화에서 고객의 임대 계약서를 바로 만들어 보여 주는 게 가장 좋은 설득이에요. 슬라이드는 DocuSign을 1인당 25~45달러로 적었어요.</p>
+<p><b>첫 연락 때 보내는 것</b>: "전자 서명 계정 몇 개에 돈을 내세요?". <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=4872s" target="_blank" rel="noopener">영상 01:21:12</a></p>
+<h3>한눈에 비교</h3>
+<p>고객을 채웠을 때의 금액은 모두 영상이 든 예시예요. 이름을 누르면 깃허브 저장소로 가요.</p>
+<div class="table-scroll"><table>
+<thead><tr><th>저장소</th><th>누구에게 파나요</th><th>받는 값</th><th>내 비용</th><th>영상의 예시</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/firecrawl/firecrawl" target="_blank" rel="noopener">Firecrawl</a></td><td>이름을 아는 경쟁사가 5~10곳인 회사 (SaaS, 대행사, 프랜차이즈, 자동차 판매, 메디스파)</td><td>월 $199</td><td>월 $16 요금제 (무료 구간도 있음)</td><td>10곳 = 월 $1,990, 월 5시간</td></tr>
+<tr><td><a href="https://github.com/chatwoot/chatwoot" target="_blank" rel="noopener">Chatwoot</a></td><td>메시지가 쏟아지는 직원 10~50명의 치과, 메디스파, 자동차 판매, 방문 서비스</td><td>$1,000 + 월 $150 (5명까지)</td><td>AI 봇은 상담원당 $19 추가, 고객에게 청구</td><td>10곳 = 구축비 $10,000 + 월 $1,500</td></tr>
+<tr><td><a href="https://github.com/twentyhq/twenty" target="_blank" rel="noopener">Twenty</a></td><td>영업 3~10명이 엑셀이나 안 쓰는 CRM으로 버티는 시공·B2B 서비스 회사</td><td>$1,500 + 월 $150</td><td>영상에서 따로 말하지 않음</td><td>6곳 = 구축비 $9,000 + 월 $900</td></tr>
+<tr><td><a href="https://github.com/activepieces/activepieces" target="_blank" rel="noopener">Activepieces</a></td><td>문의가 많은 직원 10~50명의 냉난방, 지붕, 배관, 조경, 방역 업체</td><td>$1,000 + 월 $150 (분기마다 자동화 1개 추가)</td><td>영상에서 따로 말하지 않음</td><td>8곳 = 구축비 $8,000 + 월 $1,200</td></tr>
+<tr><td><a href="https://github.com/heygen-com/hyperframes" target="_blank" rel="noopener">HyperFrames</a></td><td>매달 새 매물이 10건 넘는 부동산 팀과 중개 법인</td><td>템플릿 $500 + 매물당 $20</td><td>영상당 몇 센트</td><td>5팀 × 매물 15건 = 월 $1,500</td></tr>
+<tr><td><a href="https://github.com/formbricks/formbricks" target="_blank" rel="noopener">Formbricks</a></td><td>작업이 월 100건 이상이고 구글 평점이 4.5 미만인 방문 서비스, 병원, 정비소</td><td>$500 + 월 $100</td><td>월 응답 250건까지 무료</td><td>10곳 = 구축비 $5,000 + 월 $1,000</td></tr>
+<tr><td><a href="https://github.com/documenso/documenso" target="_blank" rel="noopener">Documenso</a></td><td>서류를 월 50건 넘게 보내는 부동산 관리, 시공, 헬스장, 인력 파견 회사</td><td>$750 + 월 $100</td><td>월 $40 (5명), 고객에게 청구</td><td>8곳 = 구축비 $6,000 + 월 $800</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="s6">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=5091s" target="_blank" rel="noopener">01:24:51</a>
+  <h2>결과물을 만들어 주는 여덟 가지</h2>
+<p>다섯째 묶음은 만들어 내는 일이 많아요. 홈페이지, 광고 영상, 부품 파일, 팟캐스트처럼 결과물이 눈에 보여서 무료 샘플의 힘이 커요.</p>
+<h3>Impeccable: 48시간 홈페이지 새 단장</h3>
+<p>코딩 에이전트에게 디자인 보는 눈을 주는 스킬이에요. 페이지를 비평하고 점검해서 AI 티 나는 모양을 걷어 내요. 월정액이 없는 한 번짜리 상품이에요. 이걸로 첫 거래를 트고, 목록의 다른 월정액 상품을 이어서 파는 게 목적이에요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 무료로 다시 만든 첫 화면의 전후 비교. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=5091s" target="_blank" rel="noopener">영상 01:24:51</a></p>
+<p>화면 아래쪽 비교를 보세요. 왼쪽이 이 스킬 없이 만든 페이지, 오른쪽이 쓴 페이지예요. 같은 내용인데 오른쪽이 색과 글자 크기를 훨씬 과감하게 써요.</p>
+<figure>
+  <img src="assets/frame-012505.webp" alt="Impeccable 저장소 소개. 아래쪽에 스킬을 쓰지 않은 페이지와 쓴 페이지가 나란히 보임">
+  <figcaption>고객에게 보낼 전후 비교도 이 모양이면 돼요. 말로 설명하지 않아도 차이가 보여요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=5105s" target="_blank" rel="noopener">영상 01:25:05에서 보기</a></figcaption>
+</figure>
+
+<h3>OpenMontage: 상품 광고 영상 묶음</h3>
+<p>대본과 장면, 편집까지 맡는 영상 제작 도구예요. 실제 상품 사진을 쓰고, 같은 분야에서 이미 잘되는 광고의 짜임새를 본떠 매달 짧은 광고 4편을 만들어요. 메타 광고 라이브러리에서 정지 이미지만 돌리는 브랜드를 찾는 게 요령이에요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 그 상품으로 만든 15초 샘플 광고 1편. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=5242s" target="_blank" rel="noopener">영상 01:27:22</a></p>
+
+<h3>DeepTutor: 자격시험 AI 과외</h3>
+<p>교재를 넣으면 문제와 문제 은행을 만들고 질문에 답하는 과외 도구예요. 발표자의 친구인 이발 학원 주인은 교재를 챗봇으로 바꿔 달라며 7,000달러를 주려 했다고 해요. 약속할 때는 선을 지켜야 해요. 연습을 더 많이 하게 된다고는 해도, 합격률을 보장하면 안 돼요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 공개된 교재로 만든 20문항 연습 과외. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=5373s" target="_blank" rel="noopener">영상 01:29:33</a></p>
+
+<h3>OpenMausBot: AI 비서 3명 설치</h3>
+<p>채팅 앱 안에 AI 봇 여러 개를 두는 도구예요. Grok Bot을 대신하는 공개 버전이에요. 메일 분류, 주간 숫자 보고, 후속 연락 챙기기를 봇 셋에 나눠 맡겨요. 데이터는 고객 컴퓨터에 남고, 승인 없이는 밖으로 나가지 않아요. 맥에서 더 안정적이라 맥을 쓰는 회사부터 시작하라고 해요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 봇이 그 회사를 조사해 글을 쓰는 모습을 담은 화면 녹화. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=5516s" target="_blank" rel="noopener">영상 01:31:56</a></p>
+
+<h3>text-to-cad: 단종 부품 되살리기</h3>
+<p>말이나 사진으로 3D 설계 파일을 만드는 도구예요. 부러졌거나 단종된 부품을 바로 만들 수 있는 파일로 바꿔 줘요. 부품을 3주 기다리며 기계를 세워 두는 손해를 줄이는 게 값어치예요. 하중을 견디는 부품은 기술사 없이 맡지 말라고 못 박았어요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 그 가게가 다루는 부품 하나를 무료로 모델링한 파일. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=5688s" target="_blank" rel="noopener">영상 01:34:48</a></p>
+<p>화면의 'How it works'가 작동 순서예요. 에이전트가 모델을 파이썬 코드로 쓰고, 실행하면 3D 파일이 나와요. 그래서 치수를 고칠 때 코드의 숫자만 바꾸면 돼요.</p>
+<figure>
+  <img src="assets/frame-013521.webp" alt="text-to-cad 저장소 소개. 큰 입체 글자 로고 아래에 파이썬으로 모델을 쓰고 실행하는 순서가 적힘">
+  <figcaption>결과가 코드로 남아서, 비슷한 부품을 또 맡으면 처음부터 다시 그릴 필요가 없어요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=5721s" target="_blank" rel="noopener">영상 01:35:21에서 보기</a></figcaption>
+</figure>
+
+<h3>Open Notebook: 주간 고객용 팟캐스트</h3>
+<p>구글 <span class="term" data-term="NotebookLM" data-desc="내가 넣은 자료를 바탕으로 질문에 답하고 음성 대담까지 만들어 주는 구글 서비스예요." data-g="13">NotebookLM</span>을 내 서버에서 쓰는 셈이에요. 소식지와 기사, 업계 뉴스를 10분짜리 음성 브리핑으로 바꿔요. 고객은 녹음 없이 자기 이름을 단 팟캐스트를 갖게 돼요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 지난 소식지로 만든 5분짜리 에피소드. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=5864s" target="_blank" rel="noopener">영상 01:37:44</a></p>
+<p>화면은 NotebookLM과 많이 닮았어요. 왼쪽에 자료, 가운데에 메모, 오른쪽에 대화 칸이 있어요. 아래 첫 줄에는 '연구 자료를 비공개로 안전하게 둔다'고 적혀 있어요.</p>
+<figure>
+  <img src="assets/frame-013813.webp" alt="Open Notebook 화면. 자료, 메모, 대화 칸이 나란히 있고 아래에 데이터 통제와 모델 선택 기능이 적힘">
+  <figcaption>고객 자료를 밖으로 내보내기 꺼리는 회계사무소에 이 점이 통해요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=5893s" target="_blank" rel="noopener">영상 01:38:13에서 보기</a></figcaption>
+</figure>
+
+<h3>changedetection.io: 입찰 공고 알림</h3>
+<p>웹 페이지가 바뀌면 알려 주는 도구예요. 공공 조달 사이트 30~100곳을 지켜보다가 고객 업종에 맞는 입찰을 매일 모아 보내요. 연봉 5만~7만 달러를 주고 이 일만 시키는 회사도 있어서, 발표자는 이 가격이 너무 낮다고 봐요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 이번 주 그 지역에 열린 입찰 3건. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=6011s" target="_blank" rel="noopener">영상 01:40:11</a></p>
+<p>감시 목록 화면이에요. 지켜보는 페이지마다 한 줄씩 있고, 바뀐 값은 그래프로 펼쳐 볼 수 있어요.</p>
+<figure>
+  <img src="assets/frame-014030.webp" alt="changedetection.io 화면. 감시 중인 페이지 목록과 값의 변화를 그린 선 그래프가 보임">
+  <figcaption>이 목록에 조달 사이트를 30~100개 넣고, 걸러진 결과만 고객에게 보내요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=6030s" target="_blank" rel="noopener">영상 01:40:30에서 보기</a></figcaption>
+</figure>
+
+<h3>Uptime Kuma: 홈페이지 경비원</h3>
+<p>사이트가 멈췄는지, 보안 인증서와 도메인이 언제 끝나는지 지켜보고 문자로 알려요. 고객은 손님이 말하기 전에 사고를 알게 돼요. 발표자는 이걸 보험에 빗대요. 대목에 몇 시간만 멈춰도 손해가 월 99달러보다 훨씬 크니까요.</p>
+<p><b>첫 연락 때 보내는 것</b>: "인증서가 9일 뒤에 끝나요"처럼 실제 날짜를 적은 메일. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=6157s" target="_blank" rel="noopener">영상 01:42:37</a></p>
+<p>왼쪽 목록에서 초록은 정상, 빨강은 멈춘 사이트예요. 오른쪽 위 숫자에는 응답 속도와 가동률, 인증서가 끝나는 날까지 남은 기간이 나와요.</p>
+<figure>
+  <img src="assets/frame-014251.webp" alt="Uptime Kuma 대시보드. 왼쪽에 사이트별 상태 막대, 오른쪽에 응답 속도와 가동률, 인증서 만료일이 보임">
+  <figcaption>서버 하나로 많은 사이트를 볼 수 있어요. 그래서 고객이 늘어도 비용은 거의 그대로예요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=6171s" target="_blank" rel="noopener">영상 01:42:51에서 보기</a></figcaption>
+</figure>
+<h3>한눈에 비교</h3>
+<p>고객을 채웠을 때의 금액은 모두 영상이 든 예시예요. 이름을 누르면 깃허브 저장소로 가요.</p>
+<div class="table-scroll"><table>
+<thead><tr><th>저장소</th><th>누구에게 파나요</th><th>받는 값</th><th>내 비용</th><th>영상의 예시</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/pbakaus/impeccable" target="_blank" rel="noopener">Impeccable</a></td><td>홈페이지가 낡은 동네 업체, AI로 대충 만든 티가 나는 창업자</td><td>한 번 $1,500</td><td>클로드 구독료</td><td>6곳 = $9,000</td></tr>
+<tr><td><a href="https://github.com/OpenMontageInc/OpenMontage" target="_blank" rel="noopener">OpenMontage</a></td><td>메타 광고를 돌리는 연 매출 100만~1,000만 달러의 쇼피파이·DTC 브랜드</td><td>$500 + 월 $1,000 (광고 4편)</td><td>월 약 $100 (영상 크레딧)</td><td>5곳 = 월 $5,000 + 구축비 $2,500</td></tr>
+<tr><td><a href="https://github.com/HKUDS/DeepTutor" target="_blank" rel="noopener">DeepTutor</a></td><td>학생이 월 50명 이상인 부동산·보험·화물 운전·기술 자격 학원</td><td>$2,000 + 월 $500</td><td>월 약 $30 (모델 사용료)</td><td>5곳 = 월 $2,500 + 구축비 $10,000</td></tr>
+<tr><td><a href="https://github.com/milind-soni/OpenMausBot" target="_blank" rel="noopener">OpenMausBot</a></td><td>비서를 뽑을지 고민하는 직원 5~50명 회사의 사장</td><td>$2,000 + 월 $500</td><td>$0 (AI 구독료는 고객 부담)</td><td>4곳 = 월 $2,000 + 구축비 $8,000</td></tr>
+<tr><td><a href="https://github.com/earthtojake/text-to-cad" target="_blank" rel="noopener">text-to-cad</a></td><td>장비 수리점, 작은 제조업체, 3D 프린트 가게</td><td>부품당 $300 (제작비는 실비)</td><td>클로드 구독료</td><td>월 10개 = $3,000</td></tr>
+<tr><td><a href="https://github.com/lfnovo/open-notebook" target="_blank" rel="noopener">Open Notebook</a></td><td>이미 소식지를 내는 회계사무소, 컨설팅 회사, 협회</td><td>$1,000 + 월 $600 (4편)</td><td>월 약 $30</td><td>6곳 = 월 $3,600 + 구축비 $6,000</td></tr>
+<tr><td><a href="https://github.com/dgtlmoon/changedetection.io" target="_blank" rel="noopener">changedetection.io</a></td><td>공공 일감을 따는 시공, 청소, 조경, IT(Information Technology) 구축 회사</td><td>$500 + 월 $350</td><td>월 약 $10 + 클로드</td><td>8곳 = 월 $2,800 + 구축비 $4,000</td></tr>
+<tr><td><a href="https://github.com/louislam/uptime-kuma" target="_blank" rel="noopener">Uptime Kuma</a></td><td>온라인 쇼핑몰, 온라인 예약을 받는 병원, 웹 제작사</td><td>직접 월 $99, 제작사에는 50개 사이트 월 $300</td><td>월 약 $5</td><td>직접 15곳 + 제작사 5곳 = 월 약 $3,000</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="s7">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=6338s" target="_blank" rel="noopener">01:45:38</a>
+  <h2>고쳐 주기 전에 파는 999달러 진단 세 가지</h2>
+<p>여섯째 묶음은 만들어 주는 게 없어요. 세 제안 모두 999달러를 받고 상태를 진단한 다음, 고칠 순서를 적어 줘요. 실제로 고치는 일은 다음 계약이 돼요. 설치와 유지 보수가 부담스러운 사람에게 맞는 시작점이에요.</p>
+<h3>ActivityWatch: 새는 시간 진단</h3>
+<p>어떤 앱과 사이트를 얼마나 썼는지 기록하는 도구예요. 사장과 동의한 직원 두 명까지 5일 동안 기록하고, 시간을 가장 많이 쓰는 일 5가지를 순위로 매겨요. 그리고 일마다 AI로 줄이는 방법을 적어 줘요. 60분 걸리던 일이 5분이 될 수 있다는 식이에요. 직접 고쳐 주는 일은 진단이 끝난 뒤에 따로 팔아요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 15분짜리 무료 미니 진단으로 문제 하나 찾기. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=6338s" target="_blank" rel="noopener">영상 01:45:38</a></p>
+<p>카드의 파란 칸에 '5일', '사장과 직원 2명', '본인 동의'가 적혀 있어요. 직원 컴퓨터를 기록하는 일이라 동의가 빠지면 안 돼요.</p>
+<figure>
+  <img src="assets/frame-014708.webp" alt="ActivityWatch 시간 진단 카드. 한 번 999달러, 동의한 직원과 사장의 5일 기록, 시간 낭비 5가지 순위가 적힘">
+  <figcaption>결과물은 순위표 한 장이에요. 항목마다 고치는 방법이 붙어서 다음 계약으로 이어져요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=6428s" target="_blank" rel="noopener">영상 01:47:08에서 보기</a></figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>발표자는 이 도구가 화면을 녹화한다고 말하는데, 공식 문서의 설명은 달라요. 맥에서 창을 지켜보는 기능은 화면을 캡처하지 않고, 지금 쓰는 창의 제목을 읽어요. 데이터는 컴퓨터 안의 파일에 저장돼요.</p>
+  <p>직원에게 설명할 때 "화면을 녹화해요"라고 하면 괜한 거부감을 줄 수 있어요. 무엇을 기록하는지 정확히 알려 주세요.</p>
+  <p class="cite">출처: <a href="https://docs.activitywatch.net/en/latest/faq.html" target="_blank" rel="noopener">ActivityWatch 공식 FAQ</a></p>
+</aside>
+
+<h3>Elmo: AI 추천 여부 진단</h3>
+<p>챗GPT, 클로드, 퍼플렉시티, 제미나이가 어떤 브랜드를 얼마나 언급하는지 추적해요. 손님이 AI에게 물었을 때 우리 업체와 경쟁사 3곳 중 누가 나오는지, 빠진 이유가 뭔지 알려 줘요. 매달 다시 재는 월정액으로 이어 가기 쉬워요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 챗GPT에 "이 동네 최고"를 물은 화면 캡처. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=6526s" target="_blank" rel="noopener">영상 01:48:46</a></p>
+<p>오른쪽 목록이 고객 찾는 순서예요. 챗GPT에 동네 최고를 묻고, 누가 나오고 누가 빠졌는지 캡처해서 보내요. 따로 만들 것이 없어서 가장 빨리 보낼 수 있는 샘플이에요.</p>
+<figure>
+  <img src="assets/frame-015008.webp" alt="Elmo AI 추천 여부 진단 카드. 한 번 999달러, 이후 월 300달러, 챗GPT 답을 캡처해 보내는 순서가 적힘">
+  <figcaption>"경쟁사 3곳은 나왔는데 귀사는 없었어요"라는 사실 하나로 대화가 시작돼요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=6608s" target="_blank" rel="noopener">영상 01:50:08에서 보기</a></figcaption>
+</figure>
+
+<h3>Browser Use (진단): 문의 응답 진단</h3>
+<p>앞에서 허가 추적에 쓴 저장소를 다른 상품으로 한 번 더 써요. 7일 동안 AI가 손님처럼 고객 사이트의 문의 양식과 채팅, 예약을 써 보고 응답을 채점해요. 돈 주고 얻은 문의를 얼마나 놓치는지가 숫자로 나와요. 슬라이드에는 '먼저 허락을 받고 그 회사 사이트만 시험한다'고 적혀 있어요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 문의 양식 한 번을 넣고 잰 응답 시간. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=6689s" target="_blank" rel="noopener">영상 01:51:29</a></p>
+<h3>한눈에 비교</h3>
+<p>고객을 채웠을 때의 금액은 모두 영상이 든 예시예요. 이름을 누르면 깃허브 저장소로 가요.</p>
+<div class="table-scroll"><table>
+<thead><tr><th>저장소</th><th>누구에게 파나요</th><th>받는 값</th><th>내 비용</th><th>영상의 예시</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/ActivityWatch/activitywatch" target="_blank" rel="noopener">ActivityWatch</a></td><td>늘 바쁜데 시간이 어디로 가는지 모르는 직원 5~50명 회사</td><td>한 번 $999</td><td>무료 저장소 + 월 $20 클로드</td><td>4건 = $3,996</td></tr>
+<tr><td><a href="https://github.com/elmohq/elmo" target="_blank" rel="noopener">Elmo</a></td><td>'근처에서 제일 좋은 곳' 검색으로 손님을 받는 법률사무소, 치과, 메디스파</td><td>한 번 $999, 이후 월 $300</td><td>직접 올리면 무료, 클라우드는 월 $29</td><td>4건 = $3,996 + 월 $1,200</td></tr>
+<tr><td><a href="https://github.com/browser-use/browser-use" target="_blank" rel="noopener">Browser Use (진단)</a></td><td>광고나 문의 건수에 돈을 내는 방문 서비스, 메디스파, 법률사무소</td><td>한 번 $999, 이후 응답 자동화 구축</td><td>무료 저장소 + AI 사용료</td><td>4건 = $3,996</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="s8">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=6931s" target="_blank" rel="noopener">01:55:31</a>
+  <h2>현장 업체를 위한 다섯 가지</h2>
+<p>마지막 묶음은 현장이 있는 업체를 위한 제안이에요. 카메라, 창고, 트럭, 채용처럼 몸으로 하는 일에 붙어요. 이 묶음의 슬라이드에는 가격마다 '추정'이라는 표시가 있어요.</p>
+<h3>Frigate: 카메라 야간 알림</h3>
+<p>카메라 영상에서 사람과 차를 알아보는 녹화 도구예요. 전용 컴퓨터에 연결해 두면 새벽 2시에 누가 들어왔을 때 사장 휴대폰으로 알림이 가요. 슬라이드는 구축비에 소형 컴퓨터 값을 넣어 뒀어요. 후기에 도난이나 침입 이야기가 있는 곳을 먼저 찾아요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 카메라 한 대에만 무료로 알림 걸기. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=6931s" target="_blank" rel="noopener">영상 01:55:31</a></p>
+
+<h3>InvenTree: 재고 관리 자동화</h3>
+<p>부품과 재고, 공급처, 발주서를 관리하는 도구예요. 엑셀 자료를 옮기고 바코드 라벨과 재주문 알림을 붙여 줘요. 무엇이 있고, 부족하고, 오는 중인지 한 화면에서 보여요. 잘 팔리는 상품이 품절되면 날마다 손해라는 게 설득 포인트예요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 무료 재고표 정리. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=7062s" target="_blank" rel="noopener">영상 01:57:42</a></p>
+
+<h3>Typebot: 상담 예약 챗봇</h3>
+<p>홈페이지와 왓츠앱에 넣는 챗봇을 만드는 도구예요. 봇이 조건을 묻고, 대략의 견적을 알려 주고, 통화 일정까지 잡아요. 손님의 답이 일정에 적혀 있어서 상담하는 사람이 미리 알고 들어가요. 문의 양식만 있고 챗봇은 없는 사이트를 찾아요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 그 업체의 자주 묻는 질문으로 만든 시연 봇. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=7236s" target="_blank" rel="noopener">영상 02:00:36</a></p>
+<p>저장소의 시연 영상이에요. 왼쪽에서 블록을 골라 가운데로 끌어오고 선으로 이어 대화를 짜요.</p>
+<figure>
+  <img src="assets/frame-020105.webp" alt="Typebot 저장소의 만들기 시연 영상. 왼쪽 블록 목록과 가운데 대화 흐름 편집 화면이 보임">
+  <figcaption>질문 순서를 눈으로 보며 고칠 수 있어서, 고객과 통화하며 바로 바꿔 주기 좋아요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=7265s" target="_blank" rel="noopener">영상 02:01:05에서 보기</a></figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Typebot도 소스 공개 소프트웨어예요. 라이선스가 허용하지 않는 건 Typebot과 같거나 비슷한 기능을 상업 서비스로 제공하는 일이에요. 반대로 라이선스를 지키며 쓰는 고객에게 전문 서비스를 해 주는 건 허용한다고 적혀 있어요.</p>
+  <p>그래서 고객이 직접 쓰는 사용자가 되고 나는 만들고 다듬어 주는 모양이 안전해요. 내 서버에 올려 챗봇 서비스처럼 파는 건 피하세요.</p>
+  <p class="cite">출처: <a href="https://github.com/baptisteArno/typebot.io/blob/main/LICENSE" target="_blank" rel="noopener">Typebot LICENSE</a></p>
+</aside>
+
+<h3>Traccar: 출장 차량 위치 추적</h3>
+<p>차량 위치를 지도에 띄우는 도구예요. 하루가 끝나면 늦은 도착과 긴 정차, 우회를 AI가 요약해요. 기사가 10분 거리에 오면 손님에게 문자도 보내요. 대기업이나 하던 안내를 작은 업체도 할 수 있게 돼요. '기사가 늦었다'는 후기가 있거나 기사를 뽑는 곳을 찾아요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 트럭 한 대를 일주일 동안 무료로 추적. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=7427s" target="_blank" rel="noopener">영상 02:03:47</a></p>
+<p>왼쪽에 차량 목록, 오른쪽에 지도가 있어요. 원래 도구가 주는 건 위치까지예요. 하루 요약과 손님 문자는 클로드로 덧붙이는 부분이에요.</p>
+<figure>
+  <img src="assets/frame-020415.webp" alt="Traccar 웹 화면. 왼쪽에 기기 목록, 오른쪽에 도시 지도가 보임">
+  <figcaption>지도는 무료로 얻고, 매일 저녁 사장에게 가는 요약에 값을 매겨요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=7455s" target="_blank" rel="noopener">영상 02:04:15에서 보기</a></figcaption>
+</figure>
+
+<h3>Frappe HR: 지원자 채점</h3>
+<p>인사와 급여를 다루는 도구예요. 지원자를 사장의 기준표로 채점하고, 짧은 요약과 면접 질문을 붙여 상위 10%만 올려 줘요. 사람을 잘못 뽑아 생기는 비용이 커서 구축비를 높게 잡았어요. 채용 공고가 늘 열려 있는 회사를 찾으면 돼요.</p>
+<p><b>첫 연락 때 보내는 것</b>: 이번 지원자 한 묶음을 무료로 채점한 표. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=7640s" target="_blank" rel="noopener">영상 02:07:20</a></p>
+<h3>한눈에 비교</h3>
+<p>고객을 채웠을 때의 금액은 모두 영상이 든 예시예요. 이름을 누르면 깃허브 저장소로 가요.</p>
+<div class="table-scroll"><table>
+<thead><tr><th>저장소</th><th>누구에게 파나요</th><th>받는 값</th><th>내 비용</th><th>영상의 예시</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/blakeblackshear/frigate" target="_blank" rel="noopener">Frigate</a></td><td>이미 카메라가 있는 자동차 판매장, 야적장, 공사장, 소매점</td><td>$1,000~2,000 + 월 $150</td><td>무료 저장소 + 클로드</td><td>3곳 = $3,000 + 월 $450</td></tr>
+<tr><td><a href="https://github.com/inventree/InvenTree" target="_blank" rel="noopener">InvenTree</a></td><td>엑셀로 재고를 세는 작은 제조업체, 수리점, 온라인 판매자</td><td>$1,500 + 월 $250</td><td>월 약 $10 서버 + 클로드</td><td>3곳 = $4,500 + 월 $750</td></tr>
+<tr><td><a href="https://github.com/baptisteArno/typebot.io" target="_blank" rel="noopener">Typebot</a></td><td>홈페이지로 상담 예약을 받는 지붕, 냉난방, 태양광, 메디스파 업체</td><td>$1,000 + 월 $150</td><td>월 $10~20 서버 + 클로드</td><td>4곳 = $4,000 + 월 $600</td></tr>
+<tr><td><a href="https://github.com/traccar/traccar" target="_blank" rel="noopener">Traccar</a></td><td>트럭 5~30대를 굴리는 냉난방, 배관, 조경, 방역 업체</td><td>$1,500~3,000 + 차량당 월 $25~35</td><td>작은 서버 + 클로드</td><td>2곳 = $3,000 + 차량당 월 $25~35</td></tr>
+<tr><td><a href="https://github.com/frappe/hrms" target="_blank" rel="noopener">Frappe HR</a></td><td>사람이 자주 바뀌는 식당, 방문 돌봄, 청소 업체, 프랜차이즈</td><td>$2,500 + 월 $400~600</td><td>작은 서버 + 클로드</td><td>2곳 = $5,000 + 월 $800</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="s9">
+  <a class="stamp" href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=7804s" target="_blank" rel="noopener">02:10:04</a>
+  <h2>무엇부터 팔지 고르는 법</h2>
+<p>발표자의 마무리는 간단해요. 저장소 하나를 고르고, 클로드와 treg로 살 사람을 찾고, 구축을 팔면 돼요. 44개를 다 할 필요는 없어요.</p>
+<p>다만 마지막 슬라이드의 검은 띠를 꼭 보세요. '모든 가격은 추정'이라고 적혀 있어요. 영상 첫 슬라이드에는 '실제 회사가 오늘 내는 가격'이라고 적혀 있어서 서로 어긋나요. 발표자가 직접 판 경험을 밝힌 건 999달러 진단 25건과 3,000달러짜리 매각 자료예요. 나머지 금액은 출발점으로만 보는 게 좋아요.</p>
+<figure>
+  <img src="assets/frame-021031.webp" alt="마지막 정리 슬라이드. 마지막 묶음 저장소 다섯 개의 가격표와 저장소 고르기, 고객 찾기, 구축 판매 순서가 적힘">
+  <figcaption>맨 아래 문장이 이 영상의 숫자를 읽는 기준이에요. 목표도 고객 한 곳부터예요. <a href="https://www.youtube.com/watch?v=Vp_4em-d7SE&amp;t=7831s" target="_blank" rel="noopener">영상 02:10:31에서 보기</a></figcaption>
+</figure>
+<h3>시간을 적게 쓰는 제안은 따로 있어요</h3>
+<p>영상이 한 달 작업 시간까지 말한 제안은 일곱 개예요. 예시 매출을 그 시간으로 나눠 봤어요. 월 매출은 Postiz가 5,000달러로 가장 크지만, 시간당으로 보면 Firecrawl 소식지가 앞서요.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 300" role="img" aria-label="작업 시간을 말한 제안 일곱 개의 시간당 매출 막대그래프"><g id="fig-hour"></g></svg>
+  <figcaption>월 매출과 시간은 영상의 예시 그대로이고, 시간당 값은 나눗셈한 결과예요. 서버비와 영업에 쓰는 시간은 빠져 있어요.</figcaption>
+</figure>
+<h3>제안마다 1년 매출을 계산해 보세요</h3>
+<p>구축비가 큰 제안과 월정액이 큰 제안은 돈이 쌓이는 모양이 달라요. 제안을 고르고 고객 수를 움직여 보세요. 처음 값은 고객 한 곳이에요.</p>
+<div class="explore" id="calc">
+  <span class="tag">직접 돌려 보기</span>
+  <div class="controls">
+    <label>제안 <select aria-label="제안 고르기"></select></label>
+    <label>고객 수(건수) <input type="range" min="1" max="20" value="1"> <output>1</output></label>
+  </div>
+  <div class="stage">
+    <svg viewBox="0 0 420 220" role="img" aria-label="열두 달 동안 쌓이는 매출 막대"></svg>
+    <div class="readout">
+      <p>처음 받는 돈 <span class="val" data-k="setup"></span></p>
+      <p>매달 받는 돈 <span class="val" data-k="mon"></span></p>
+      <p>1년 매출 <span class="val" data-k="year"></span></p>
+      <p data-k="cost"></p>
+      <p data-k="note"></p>
+    </div>
+  </div>
+  <div class="try"><b>해 볼 것</b><ol>
+    <li>'Presenton'을 4곳으로 맞춰 보세요. 처음에 10,000달러가 들어오고 매달 800달러가 붙어요. 영상의 예시와 같아요.</li>
+    <li>고객 수를 그대로 두고 'OpenMontage'로 바꿔 보세요. 처음 돈은 2,000달러뿐인데 1년 매출은 훨씬 커요.</li>
+    <li>'Impeccable'을 골라 보세요. 막대가 자라지 않아요. 그래서 발표자는 이걸 다른 월정액을 팔기 위한 첫 거래로 써요.</li>
+  </ol></div>
+</div>
+<p>이 계산은 모든 고객이 첫 달에 들어와 1년 내내 남는다고 가정해요. 실제로는 고객을 모으는 데 시간이 걸리고 중간에 떠나기도 해요.</p>
+<h3>시작하기 전에 라이선스를 보세요</h3>
+<p>영상은 모두 '완전히 무료인 오픈소스'라고 소개해요. 값은 무료여도 쓰는 조건은 저장소마다 달라요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>2026년 12월 12일에 저장소의 라이선스 표기를 확인했어요. Scrapling, OpenSEO, Chatwoot(기업용 폴더 제외), Traccar처럼 BSD(Berkeley Software Distribution)·MIT(Massachusetts Institute of Technology)·Apache 계열이면 고객에게 설치하고 관리해 주기 편해요.</p>
+  <p>VoiceStudio, listmonk, Postiz, Firecrawl, Documenso, OpenMontage는 <span class="term" data-term="AGPL" data-en="Affero General Public License" data-desc="고친 프로그램을 네트워크로 서비스할 때도 고친 소스를 공개하게 하는 오픈소스 라이선스예요." data-g="11">AGPL(GNU Affero General Public License)</span>이에요. 코드를 고쳐서 네트워크로 서비스하면 쓰는 사람에게 고친 소스를 받을 길을 열어 줘야 해요. 고치지 않고 그대로 쓰면 이 조항의 부담이 작아요.</p>
+  <p>Invoice Ninja와 Typebot은 서비스로 되파는 것을 제한하고, Dify는 여러 고객을 한 서버에 함께 두는 것을 제한해요. 계약이 커지면 전문가에게 확인을 받으세요.</p>
+  <p class="cite">출처: <a href="https://github.com/documenso/documenso/blob/main/LICENSE" target="_blank" rel="noopener">Documenso LICENSE (AGPL-3.0 제13조)</a>, <a href="https://github.com/invoiceninja/invoiceninja/blob/v5-stable/LICENSE" target="_blank" rel="noopener">Invoice Ninja LICENSE</a>, <a href="https://github.com/baptisteArno/typebot.io/blob/main/LICENSE" target="_blank" rel="noopener">Typebot LICENSE</a>, <a href="https://github.com/langgenius/dify/blob/main/LICENSE" target="_blank" rel="noopener">Dify LICENSE</a></p>
+</aside>
+<h3>첫 고객까지 가는 순서</h3>
+<ul class="checklist">
+  <li>내가 아는 업종이 들어간 제안 하나를 골랐나요?</li>
+  <li>저장소의 라이선스가 서비스 판매를 막지 않나요?</li>
+  <li>상대에게 먼저 보낼 샘플을 한 시간 안에 만들 수 있나요?</li>
+  <li>제안 첫 줄에 AI 대신 고객이 얻는 결과를 적었나요?</li>
+  <li>서버비와 사용료를 누가 내는지 정했나요?</li>
+</ul>
+</section>
+
+<section id="corrections">
+  <h2>자막 표기 바로잡기</h2>
+<aside class="note">
+  <span class="tag">자막 관련 참고</span>
+  <p>자동생성 자막이라 도구 이름이 자주 틀려요. 화면과 영상 설명란의 링크를 보고 바로잡았어요.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>자막 표기</th><th>실제</th><th>메모</th></tr></thead>
+    <tbody>
+      <tr><td>Tre, TRG, TEG, Trey, Craig</td><td>treg (treg.to)</td><td>고객 연락처를 찾는 도구</td></tr>
+      <tr><td>Quad code, cloud code</td><td>Claude Code</td><td></td></tr>
+      <tr><td>Scraplings, scraping</td><td>Scrapling</td><td></td></tr>
+      <tr><td>Diffy</td><td>Dify</td><td></td></tr>
+      <tr><td>Simrush</td><td>Semrush</td><td></td></tr>
+      <tr><td>GMA</td><td>Gamma</td><td></td></tr>
+      <tr><td>DTOC</td><td>DTC</td><td>소비자 직접 판매 브랜드</td></tr>
+      <tr><td>Voice Studio</td><td>VoiceStudio</td><td></td></tr>
+      <tr><td>clogged Q&amp;amp;A</td><td>Claude Q&amp;amp;A</td><td></td></tr>
+      <tr><td>STRs</td><td>SDRs</td><td>영업 개발 담당자</td></tr>
+      <tr><td>Listmon</td><td>listmonk</td><td></td></tr>
+      <tr><td>Post is</td><td>Postiz</td><td></td></tr>
+      <tr><td>Vappy</td><td>Vapi</td><td></td></tr>
+      <tr><td>Dockling</td><td>Docling</td><td></td></tr>
+      <tr><td>Chatwuks, ChatWooks</td><td>Chatwoot</td><td></td></tr>
+      <tr><td>20 CRM</td><td>Twenty</td><td></td></tr>
+      <tr><td>Formbbrrics, Formicks</td><td>Formbricks</td><td></td></tr>
+      <tr><td>Docusine, Docyign</td><td>DocuSign</td><td></td></tr>
+      <tr><td>Open Manisbot</td><td>OpenMausBot</td><td></td></tr>
+      <tr><td>Grockbot</td><td>Grok Bot</td><td></td></tr>
+      <tr><td>FreeGate, Freate</td><td>Frigate</td><td></td></tr>
+      <tr><td>inventory (저장소 이름)</td><td>InvenTree</td><td></td></tr>
+      <tr><td>trackar, track car</td><td>Traccar</td><td></td></tr>
+      <tr><td>like8 cents per record</td><td>0.8센트쯤 (추정)</td><td>화면에는 메일당 $0.0089</td></tr>
+    </tbody>
+  </table></div>
+</aside>
+</section>
+</main>
+
+<div class="tail" id="glossary">
+  <h2>이 글에 나온 용어</h2>
+  <input class="g-filter" type="search" placeholder="용어 찾기" aria-label="용어 찾기">
+  <dl class="glossary">
+    <div class="g" id="g-1"><dt>구축비<span class="en">Setup fee</span></dt><dd>서비스를 처음 설치하고 고객에 맞추는 대가로 한 번 받는 돈이에요. 고객이 금방 떠나도 손해를 줄여 줘요.</dd></div>
+    <div class="g" id="g-8"><dt>리뷰 게이팅<span class="en">Review gating</span></dt><dd>만족한 손님에게만 공개 후기를 부탁하고 불만은 따로 거르는 방식이에요. 구글 정책이 금지해요.</dd></div>
+    <div class="g" id="g-9"><dt>메디스파<span class="en">Med spa</span></dt><dd>피부 관리나 보톡스처럼 가벼운 미용 시술을 하는 미국식 클리닉이에요. 객단가가 높아서 이 영상에 자주 나오는 고객이에요.</dd></div>
+    <div class="g" id="g-6"><dt>미수금<span class="en">Accounts receivable</span></dt><dd>일이나 물건은 이미 넘겼는데 아직 못 받은 돈이에요. 오래 밀릴수록 받기 어려워져요.</dd></div>
+    <div class="g" id="g-5"><dt>바이브 코딩<span class="en">Vibe coding</span></dt><dd>코드를 직접 쓰지 않고 AI에게 말로 시켜 앱을 만드는 방식이에요. 만든 사람도 코드를 모르니 보안 구멍을 놓치기 쉬워요.</dd></div>
+    <div class="g" id="g-10"><dt>소스 공개 소프트웨어<span class="en">Source-available software</span></dt><dd>코드는 볼 수 있지만 되팔기 같은 쓰임을 제한하는 소프트웨어예요. 오픈소스와 비슷해 보여도 상업 이용 조건이 달라요.</dd></div>
+    <div class="g" id="g-4"><dt>스크래핑<span class="en">Web scraping</span></dt><dd>웹 페이지에 있는 정보를 프로그램으로 긁어 모으는 일이에요. 사이트 약관이 막는 경우가 있어서 공개된 페이지만 다루는 게 기본이에요.</dd></div>
+    <div class="g" id="g-7"><dt>스피드 투 리드<span class="en">Speed to lead</span></dt><dd>문의가 들어온 순간부터 첫 답을 할 때까지 걸리는 시간을 줄이는 일이에요. 먼저 답한 업체가 손님을 데려가기 쉬워서 중요하게 봐요.</dd></div>
+    <div class="g" id="g-2"><dt>월정액<span class="en">Monthly recurring revenue</span></dt><dd>관리와 보고를 해 주는 대가로 매달 받는 돈이에요. 고객이 남아 있는 동안 계속 쌓여서 수입을 예측할 수 있어요.</dd></div>
+    <div class="g" id="g-3"><dt>콜드 메일<span class="en">Cold email</span></dt><dd>아직 아무 관계가 없는 사람에게 처음 보내는 영업 메일이에요. 나라마다 허용 범위가 달라요.</dd></div>
+    <div class="g" id="g-12"><dt>프록시<span class="en">Proxy</span></dt><dd>내 컴퓨터 대신 접속해 주는 중간 서버예요. 많은 페이지를 확인할 때 한곳에서 몰려 보이지 않게 해 줘요.</dd></div>
+    <div class="g" id="g-11"><dt>AGPL<span class="en">Affero General Public License</span></dt><dd>고친 프로그램을 네트워크로 서비스할 때도 고친 소스를 공개하게 하는 오픈소스 라이선스예요.</dd></div>
+    <div class="g"><dt>AI</dt><dd>Artificial Intelligence</dd></div>
+    <div class="g"><dt>API</dt><dd>Application Programming Interface</dd></div>
+    <div class="g"><dt>B2B</dt><dd>Business to Business</dd></div>
+    <div class="g"><dt>BSD</dt><dd>Berkeley Software Distribution</dd></div>
+    <div class="g"><dt>CRM</dt><dd>Customer Relationship Management</dd></div>
+    <div class="g"><dt>DTC</dt><dd>Direct to Consumer</dd></div>
+    <div class="g"><dt>GPT</dt><dd>Generative Pre-trained Transformer</dd></div>
+    <div class="g"><dt>GPU</dt><dd>Graphics Processing Unit</dd></div>
+    <div class="g"><dt>HTML</dt><dd>HyperText Markup Language</dd></div>
+    <div class="g"><dt>IBM</dt><dd>International Business Machines</dd></div>
+    <div class="g"><dt>IT</dt><dd>Information Technology</dd></div>
+    <div class="g"><dt>MCP</dt><dd>Model Context Protocol</dd></div>
+    <div class="g"><dt>MIT</dt><dd>Massachusetts Institute of Technology</dd></div>
+    <div class="g" id="g-13"><dt>NotebookLM</dt><dd>내가 넣은 자료를 바탕으로 질문에 답하고 음성 대담까지 만들어 주는 구글 서비스예요.</dd></div>
+    <div class="g"><dt>PDF</dt><dd>Portable Document Format</dd></div>
+    <div class="g"><dt>QR</dt><dd>Quick Response</dd></div>
+    <div class="g"><dt>SEO</dt><dd>Search Engine Optimization</dd></div>
+  </dl>
+</div>
+
+<div class="tail" id="sources">
+  <h2>참고한 곳</h2>
+  <ol>
+    <li id="src-1"><a href="https://www.youtube.com/watch?v=Vp_4em-d7SE" target="_blank" rel="noopener">원본 영상 — Corey Ganim</a></li>
+    <li id="src-2"><a href="https://treg.to/people-search" target="_blank" rel="noopener">treg — People search</a></li>
+    <li id="src-3"><a href="https://www.law.go.kr/LSW/lsLinkCommonInfo.do?ancYnChk=&amp;chrClsCd=010202&amp;lsJoLnkSeq=1025057211" target="_blank" rel="noopener">국가법령정보센터 — 정보통신망법 제50조</a></li>
+    <li id="src-4"><a href="https://www.leadresponsemanagement.org/lrm_study/" target="_blank" rel="noopener">Lead Response Management Study</a></li>
+    <li id="src-5"><a href="https://support.google.com/contributionpolicy/answer/7400114?hl=en" target="_blank" rel="noopener">Google — Prohibited &amp; restricted content</a></li>
+    <li id="src-6"><a href="https://docs.activitywatch.net/en/latest/faq.html" target="_blank" rel="noopener">ActivityWatch 공식 FAQ</a></li>
+    <li id="src-7"><a href="https://github.com/langgenius/dify/blob/main/LICENSE" target="_blank" rel="noopener">Dify LICENSE</a></li>
+    <li id="src-8"><a href="https://github.com/invoiceninja/invoiceninja/blob/v5-stable/LICENSE" target="_blank" rel="noopener">Invoice Ninja LICENSE</a></li>
+    <li id="src-9"><a href="https://github.com/baptisteArno/typebot.io/blob/main/LICENSE" target="_blank" rel="noopener">Typebot LICENSE</a></li>
+    <li id="src-10"><a href="https://github.com/documenso/documenso/blob/main/LICENSE" target="_blank" rel="noopener">Documenso LICENSE</a></li>
+  </ol>
+</div>
+
+<footer>2026년 12월 12일에 이 영상을 보고 정리했어요. 원본은 Corey Ganim 채널에 있어요. 금액은 모두 미국 달러예요.</footer>
+
+</div>
+
+<div id="tip" role="dialog" aria-live="polite"></div>
+<button type="button" id="jump-back" hidden>↩ 읽던 곳으로</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script type="module">
+  // Mermaid 다이어그램: 라이트/다크 테마를 시스템 설정에 맞춘다. 오프라인이면 소스가 그대로 보인다.
+  if (document.querySelector('pre.mermaid')) {
+    try {
+      const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+      await mermaid.run({ querySelector: 'pre.mermaid' });
+    } catch (e) { console.warn('mermaid unavailable', e); }
+  }
+</script>
+<script>
+(function () {
+  // ── 코드 하이라이트 ─────────────────────────────────
+  if (window.hljs) document.querySelectorAll('pre code[class^="language-"]').forEach(function (b) { hljs.highlightElement(b); });
+
+  // ── 용어 팝업 ───────────────────────────────────────
+  // 탭·클릭하면 카드가 고정되고, 바깥을 누르거나 Esc 로 닫혀요.
+  // 마우스는 올리기만 해도 미리 보여요(터치에서 생기는 가짜 hover 는 무시해요).
+  var tip = document.getElementById('tip');
+  var open = null, pinned = false, hideTimer = null;
+
+  function place(el) {
+    var r = el.getBoundingClientRect();
+    tip.style.left = '0px'; tip.style.top = '0px';
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), vw - tw - 12);
+    var top = r.bottom + 8;
+    if (top + th > vh - 12) top = Math.max(12, r.top - th - 8);
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function show(el) {
+    clearTimeout(hideTimer);
+    var desc = el.getAttribute('data-desc');
+    if (!desc) return;
+    if (open && open !== el) open.classList.remove('open');
+    tip.innerHTML = '';
+    var tt = document.createElement('span'); tt.className = 'tt';
+    tt.textContent = el.getAttribute('data-term') || el.textContent; tip.appendChild(tt);
+    var en = el.getAttribute('data-en');
+    if (en) { var te = document.createElement('span'); te.className = 'te'; te.textContent = en; tip.appendChild(te); }
+    tip.appendChild(document.createTextNode(desc));
+    var g = el.getAttribute('data-g');
+    if (g) {
+      tip.appendChild(document.createElement('br'));
+      var a = document.createElement('a'); a.className = 'go'; a.href = '#g-' + g; a.textContent = '용어 모음에서 보기 ↓';
+      tip.appendChild(a);
+    }
+    tip.classList.add('on'); el.classList.add('open'); open = el; place(el);
+  }
+  function hide(force) {
+    if (pinned && !force) return;
+    pinned = false;
+    if (open) open.classList.remove('open');
+    open = null; tip.classList.remove('on');
+  }
+
+  document.querySelectorAll('.term').forEach(function (el) {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && !pinned) show(el); });
+    el.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'mouse' && !pinned) hideTimer = setTimeout(function () { hide(); }, 150);
+    });
+    el.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (pinned && open === el) return hide(true);
+      show(el); pinned = true;
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
+  });
+  tip.addEventListener('pointerenter', function () { clearTimeout(hideTimer); });
+  tip.addEventListener('pointerleave', function () { if (!pinned) hideTimer = setTimeout(function () { hide(); }, 150); });
+  tip.addEventListener('click', function (e) { e.stopPropagation(); if (e.target.tagName === 'A') hide(true); });
+  document.addEventListener('click', function () { hide(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(true); });
+  window.addEventListener('scroll', function () { if (open) place(open); }, { passive: true });
+  window.addEventListener('resize', function () { if (open) place(open); });
+
+  // ── 용어 찾기 ───────────────────────────────────────
+  var gf = document.querySelector('.g-filter');
+  if (gf) gf.addEventListener('input', function () {
+    var q = gf.value.trim().toLowerCase();
+    document.querySelectorAll('dl.glossary .g').forEach(function (it) {
+      it.hidden = !!q && it.textContent.toLowerCase().indexOf(q) < 0;
+    });
+  });
+
+  // ── 긴 표의 머리글 띄우기 ─────────────────────────────
+  // 표가 화면 높이보다 길면, 머리글이 화면 위로 지나간 뒤에도 복제본이 위에 붙어 있어요.
+  // 가로로 스크롤되는 표는 복제본도 같이 움직여요.
+  document.querySelectorAll('.table-scroll').forEach(function (box) {
+    var table = box.querySelector('table'), head = table && table.tHead;
+    if (!head) return;
+    var bar = document.createElement('div'); bar.className = 'thead-float'; bar.hidden = true;
+    bar.setAttribute('aria-hidden', 'true');
+    var copy = document.createElement('table'); copy.appendChild(head.cloneNode(true));
+    bar.appendChild(copy); document.body.appendChild(bar);
+    function size() {
+      var r = box.getBoundingClientRect(), cs = getComputedStyle(table);
+      bar.style.left = r.left + 'px'; bar.style.width = box.clientWidth + 'px';
+      copy.style.width = table.offsetWidth + 'px'; copy.style.fontSize = cs.fontSize;
+      var src = head.rows[0].cells, dst = copy.tHead.rows[0].cells;
+      for (var i = 0; i < src.length && i < dst.length; i++) {
+        dst[i].style.width = src[i].getBoundingClientRect().width + 'px';
+        dst[i].style.padding = getComputedStyle(src[i]).padding;
+      }
+    }
+    function update() {
+      var r = table.getBoundingClientRect(), h = head.offsetHeight;
+      var on = table.offsetHeight > window.innerHeight && r.top < 0 && r.bottom > h * 2;
+      if (on && bar.hidden) size();
+      bar.hidden = !on;
+      if (on) copy.style.transform = 'translateX(' + (-box.scrollLeft) + 'px)';
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', function () { if (!bar.hidden) size(); update(); });
+    box.addEventListener('scroll', update, { passive: true });
+    update();
+  });
+
+  // ── 목차: 지금 읽는 절을 파란색으로 ───────────────────
+  // 화면 위쪽 40% 선을 지난 마지막 절이 '지금 읽는 절'이에요.
+  var toc = document.querySelector('nav.toc');
+  var spy = [].slice.call(document.querySelectorAll('nav.toc a[href^="#"]')).map(function (a) {
+    return { a: a, el: document.getElementById(a.getAttribute('href').slice(1)) };
+  }).filter(function (x) { return x.el; });
+  var current = null, ticking = false;
+  function markToc() {
+    ticking = false;
+    var line = window.innerHeight * 0.4, cur = null;
+    for (var i = 0; i < spy.length; i++) {
+      if (spy[i].el.getBoundingClientRect().top <= line) cur = spy[i]; else break;
+    }
+    var de = document.documentElement;
+    if (spy.length && window.scrollY + window.innerHeight >= de.scrollHeight - 4) cur = spy[spy.length - 1];
+    if (cur === current) return;
+    if (current) { current.a.classList.remove('active'); current.a.removeAttribute('aria-current'); }
+    current = cur;
+    if (!cur) return;
+    cur.a.classList.add('active'); cur.a.setAttribute('aria-current', 'location');
+    // 떠 있는 목차가 길면 지금 항목이 보이도록 목차 안에서만 굴려요.
+    if (toc && getComputedStyle(toc).position === 'fixed') {
+      var t = cur.a.offsetTop, h = toc.clientHeight;
+      if (t < toc.scrollTop + 40 || t > toc.scrollTop + h - 40) toc.scrollTop = t - h / 2;
+    }
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(markToc); }
+  }, { passive: true });
+  window.addEventListener('resize', markToc);
+  markToc();
+
+  // ── 페이지 안 이동: 주소에 #이 남고, 뒤로 가기로 읽던 자리에 돌아와요 ──
+  // 건너뛰기 전 위치를 지금 기록에 적어 두고(replaceState), 새 기록을 쌓아요(pushState).
+  // 앱 화면처럼 뒤로 가기가 안 먹는 곳을 위해 '읽던 곳으로' 버튼도 띄워요.
+  var back = document.getElementById('jump-back');
+  var returnY = null, pushed = false;
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  function flash(el) {
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 2400);
+  }
+  function go(id, smooth) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    el.scrollIntoView({ block: el.tagName === 'SECTION' || el.classList.contains('tail') ? 'start' : 'center',
+      behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+    return el;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    if (!id || !document.getElementById(id)) return;
+    e.preventDefault();
+    var fromToc = !!a.closest('nav.toc');
+    var y = window.scrollY;
+    try {
+      history.replaceState({ y: y }, '');
+      history.pushState({ to: id }, '', '#' + id);
+      pushed = true;
+    } catch (err) { pushed = false; }
+    var el = go(id, fromToc);
+    if (!fromToc) {
+      returnY = y;
+      if (el && el.tagName !== 'SECTION' && !el.classList.contains('tail')) flash(el);
+      back.hidden = false;
+    }
+  }, true);
+  back.addEventListener('click', function () {
+    if (pushed) history.back();
+    else if (returnY !== null) { window.scrollTo(0, returnY); back.hidden = true; returnY = null; }
+  });
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || {};
+    if (typeof st.y === 'number') {
+      window.scrollTo(0, st.y);
+      back.hidden = true; returnY = null;
+    } else if (st.to) {
+      var el = go(st.to, false); if (el) flash(el);
+    } else if (location.hash.length > 1) {
+      go(decodeURIComponent(location.hash.slice(1)), false);
+    } else if (returnY !== null) {
+      window.scrollTo(0, returnY); back.hidden = true; returnY = null;
+    }
+  });
+})();
+</script>
+<script>
+// widgets/figures.js
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, text) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+(() => {
+  const g = document.getElementById('fig-models');
+  if (!g) return;
+  const rows = [['구축비 + 월정액', 32, 'Dify, Metabase, Pipecat 등'], ['월정액만', 4, 'OpenSEO, OpenShorts, Firecrawl, Uptime Kuma'],
+    ['건당', 5, 'ComfyUI, 매각 자료, 릴스, 홈페이지, 부품'], ['999달러 진단', 3, 'ActivityWatch, Elmo, Browser Use']];
+  rows.forEach(([name, n, eg], i) => {
+    const y = 14 + i * 58, w = n * 13;
+    g.append(el('text', { x: 130, y: y + 25, 'text-anchor': 'end' }, name));
+    g.append(el('rect', { x: 142, y, width: w, height: 38, rx: 6, class: 'cell c' + (i + 1) }));
+    g.append(el('text', { x: 142 + w + 10, y: y + (n > 20 ? 24 : 16) }, n + '개'));
+    if (n > 20) g.append(el('text', { x: 156, y: y + 24, class: 'sub' }, eg));
+    else g.append(el('text', { x: 142 + w + 10, y: y + 33, class: 'sub' }, eg));
+  });
+})();
+(() => {
+  const g = document.getElementById('fig-hour');
+  if (!g) return;
+  const rows = [['Firecrawl', 1990, 5], ['Scrapling', 3000, 10], ['listmonk', 4000, 15], ['WhisperX', 4000, 16],
+    ['OpenSEO', 1990, 10], ['Postiz', 5000, 30], ['OpenShorts', 4000, 30]];
+  rows.forEach(([name, rev, h], i) => {
+    const y = 10 + i * 40, v = rev / h, w = v * 0.72;
+    g.append(el('text', { x: 100, y: y + 19, 'text-anchor': 'end' }, name));
+    g.append(el('rect', { x: 112, y, width: w, height: 28, rx: 4, class: 'bar' }));
+    g.append(el('text', { x: 112 + w + 8, y: y + 19 }, '$' + Math.round(v)));
+    g.append(el('text', { x: 112 + w + 52, y: y + 19, class: 'sub' }, '월 $' + rev.toLocaleString('en-US') + ' ÷ ' + h + '시간'));
+  });
+})();
+</script>
+<script>
+// widgets/calc.js
+(() => {
+  const root = document.getElementById('calc');
+  if (!root) return;
+  // [이름, 처음 받는 값, 월정액, 세는 단위, 영상이 말한 비용, 덧붙임]
+  const offers = [["Scrapling · 경쟁사 가격·재고 리포트",500,300,"곳","월 약 $40 (프록시·작은 서버)",""],
+    ["Dify · 회사 규정집 챗봇",1500,250,"곳","고객이 Dify Cloud 월 $59 부담",""],
+    ["OpenSEO · 검색 순위 성적표",0,199,"곳","월 $10 미만, 고객당 월 1시간","시작할 때 파는 $499 진단은 뺐어요"],
+    ["OpenShorts · 긴 영상을 쇼츠로",0,400,"명","편당 몇 센트, 고객당 월 3시간",""],
+    ["Presenton · 제안서 자동 제작",2500,200,"곳","영상에서 따로 말하지 않음",""],
+    ["VoiceStudio · 스페인어 채널 통째로 만들기",1000,750,"명","$0 (내 컴퓨터에서 실행)",""],
+    ["Security Audit Skill · AI로 만든 앱 보안 점검",1500,300,"곳","건당 $20~60 (클로드 사용료)",""],
+    ["Knowledge Work Plugins · 영업팀용 클로드 세팅",2500,500,"곳","$0 (클로드 요금은 고객 부담)",""],
+    ["Agent Reach · 살 사람 알림",500,400,"곳","월 약 $10",""],
+    ["Metabase · 사장님 숫자판",2500,400,"곳","월 약 $20",""],
+    ["Paperless-ngx · 종이 없는 사무실",2000,200,"곳","월 약 $15",""],
+    ["Invoice Ninja · 밀린 대금 빨리 받기",1000,300,"곳","월 약 $10",""],
+    ["Dub · 전단·현수막 성적표",500,250,"곳","Dub 클라우드 요금",""],
+    ["listmonk · 떠난 손님 다시 부르기",750,400,"곳","월 약 $15",""],
+    ["Postiz · 소셜 미디어 대신 올리기",250,500,"곳","월 약 $10 (서버 하나로 전 고객)",""],
+    ["WhisperX · 전화 응대 성적표",500,500,"곳","월 약 $20 (GPU 사용료)",""],
+    ["Pipecat · 밤에 전화 받는 AI",1500,400,"곳","통화료 분당 10~15센트는 실비 청구",""],
+    ["Docling · 청구서 입력 없애기",1500,300,"곳","영상에서 따로 말하지 않음",""],
+    ["ComfyUI · 상품 이미지 세트",750,0,"세트","세트당 몇 달러 (GPU 대여)",""],
+    ["Browser Use · 건축 허가 추적",1500,250,"곳","월 약 $30 (AI 사용료·서버)",""],
+    ["Financial Services · 회사 매각 자료 묶음",1000,0,"건","클로드 구독료",""],
+    ["Firecrawl · 경쟁사 소식지",0,199,"곳","월 $16 요금제 (무료 구간도 있음)",""],
+    ["Chatwoot · 메시지함 하나로 합치기",1000,150,"곳","AI 봇은 상담원당 $19 추가, 고객에게 청구",""],
+    ["Twenty · 엑셀에서 CRM으로 옮기기",1500,150,"곳","영상에서 따로 말하지 않음",""],
+    ["Activepieces · 60초 안에 답하기",1000,150,"곳","영상에서 따로 말하지 않음",""],
+    ["HyperFrames · 부동산 매물 릴스",500,300,"팀","영상당 몇 센트","가정: 팀마다 매물이 월 15건 (영상의 예시)"],
+    ["Formbricks · 작업 뒤 한 줄 설문",500,100,"곳","월 응답 250건까지 무료",""],
+    ["Documenso · 계약서 자동 작성과 서명",750,100,"곳","월 $40 (5명), 고객에게 청구",""],
+    ["Impeccable · 48시간 홈페이지 새 단장",1500,0,"곳","클로드 구독료",""],
+    ["OpenMontage · 상품 광고 영상 묶음",500,1000,"곳","월 약 $100 (영상 크레딧)",""],
+    ["DeepTutor · 자격시험 AI 과외",2000,500,"곳","월 약 $30 (모델 사용료)",""],
+    ["OpenMausBot · AI 비서 3명 설치",2000,500,"곳","$0 (AI 구독료는 고객 부담)",""],
+    ["text-to-cad · 단종 부품 되살리기",300,0,"개","클로드 구독료",""],
+    ["Open Notebook · 주간 고객용 팟캐스트",1000,600,"곳","월 약 $30",""],
+    ["changedetection.io · 입찰 공고 알림",500,350,"곳","월 약 $10 + 클로드",""],
+    ["Uptime Kuma · 홈페이지 경비원",0,99,"곳","월 약 $5","직접 파는 고객 기준이에요"],
+    ["ActivityWatch · 새는 시간 진단",999,0,"건","무료 저장소 + 월 $20 클로드",""],
+    ["Elmo · AI 추천 여부 진단",999,300,"곳","직접 올리면 무료, 클라우드는 월 $29",""],
+    ["Browser Use (진단) · 문의 응답 진단",999,0,"건","무료 저장소 + AI 사용료",""],
+    ["Frigate · 카메라 야간 알림",1000,150,"곳","무료 저장소 + 클로드","영상이 말한 범위에서 낮은 값을 썼어요"],
+    ["InvenTree · 재고 관리 자동화",1500,250,"곳","월 약 $10 서버 + 클로드",""],
+    ["Typebot · 상담 예약 챗봇",1000,150,"곳","월 $10~20 서버 + 클로드",""],
+    ["Traccar · 출장 차량 위치 추적",1500,125,"곳","작은 서버 + 클로드","가정: 업체마다 트럭 5대, 차량당 월 $25 (영상의 가장 작은 값)"],
+    ["Frappe HR · 지원자 채점",2500,400,"곳","작은 서버 + 클로드","영상이 말한 범위에서 낮은 값을 썼어요"]];
+  const sel = root.querySelector('select'), range = root.querySelector('input'), out = root.querySelector('output');
+  const svg = root.querySelector('svg');
+  const put = (k, v) => { root.querySelector('[data-k="' + k + '"]').textContent = v; };
+  const usd = (n) => '$' + n.toLocaleString('en-US');
+  offers.forEach((o, i) => { const op = document.createElement('option'); op.value = i; op.textContent = o[0]; sel.append(op); });
+  function draw() {
+    const [, setup, mon, unit, cost, note] = offers[sel.value];
+    const n = Number(range.value), year = n * (setup + mon * 12);
+    out.textContent = n + unit;
+    put('setup', usd(n * setup)); put('mon', usd(n * mon)); put('year', usd(year));
+    put('cost', '영상이 말한 내 비용: ' + cost); put('note', note);
+    svg.replaceChildren();
+    svg.append(el('line', { class: 'axis', x1: 20, y1: 190, x2: 410, y2: 190 }));
+    for (let m = 1; m <= 12; m++) {
+      const x = 24 + (m - 1) * 32, hs = n * setup / year * 150, hm = n * mon * m / year * 150;
+      if (hs) svg.append(el('rect', { x, y: 190 - hs, width: 24, height: hs, class: 'cell c1' }));
+      if (hm) svg.append(el('rect', { x, y: 190 - hs - hm, width: 24, height: hm, class: 'cell c2' }));
+      svg.append(el('text', { x: x + 12, y: 207, 'text-anchor': 'middle', class: 'sub' }, m));
+    }
+    svg.append(el('rect', { x: 24, y: 6, width: 12, height: 12, class: 'cell c1' }), el('text', { x: 42, y: 17, class: 'sub' }, '처음 받는 돈'),
+      el('rect', { x: 130, y: 6, width: 12, height: 12, class: 'cell c2' }), el('text', { x: 148, y: 17, class: 'sub' }, '쌓인 월정액'),
+      el('text', { x: 408, y: 17, 'text-anchor': 'end', class: 'sub' }, '12개월 누적'));
+  }
+  sel.addEventListener('change', draw);
+  range.addEventListener('input', draw);
+  draw();
+})();
+</script>
+</body>
+</html>

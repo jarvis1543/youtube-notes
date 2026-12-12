@@ -1,0 +1,1127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- yn-lock:start -->
+<style id="yn-lock">html{display:none !important}</style>
+<script>
+(function(){
+  var ok = false;
+  try { ok = localStorage.getItem('yn-unlock') === "0ae0086b8105aef35e25d0e2067cd69300646d3c0e31981f80c62860117bad90"; } catch (e) {}
+  if (ok) { var s = document.getElementById('yn-lock'); s.parentNode.removeChild(s); return; }
+  location.replace(new URL('../', location.href).pathname + '?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+})();
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  document.addEventListener('keydown', function(e){
+    var c = e.code, mod = e.ctrlKey || e.metaKey;
+    if (e.key === 'F12' ||
+        (mod && e.shiftKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC')) ||
+        (e.metaKey && e.altKey && (c === 'KeyI' || c === 'KeyJ' || c === 'KeyC' || c === 'KeyU')) ||
+        (mod && c === 'KeyU')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
+</script>
+<!-- yn-lock:end -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개발의 정석 1화: 아키텍처, 혼돈에서 클린 아키텍처까지</title>
+<link rel="stylesheet" media="(prefers-color-scheme: light)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+<link rel="stylesheet" media="(prefers-color-scheme: dark)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+  :root{
+    --bg:#fff; --surface:#f9fafb; --surface-2:#f2f4f6;
+    --text:#191f28; --text-sub:#4e5968; --text-mute:#8b95a1;
+    --line:#e5e8eb; --brand:#3182f6; --brand-soft:#e8f3ff;
+    --warn:#ff8a00; --warn-soft:#fff4e6;
+    --info:#00b8a9; --info-soft:#e4f8f6;
+    --ok:#03b26c; --ok-soft:#e5f8ef; --danger:#f04452; --danger-soft:#feeced;
+    /* 그림 범주색: 같은 대상(단계, 역할, 종류)은 문서 전체에서 같은 색 */
+    --c1:#c9e2ff; --c2:#ffe0b3; --c3:#c8f0d8; --c4:#f6d0f0; --c5:#fff1a8; --c6:#d9d4ff;
+    --radius:16px; --maxw:760px; --tocw:232px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#17171c; --surface:#1e1e24; --surface-2:#26262e;
+      --text:#eaeaef; --text-sub:#b0b8c1; --text-mute:#8b95a1;
+      --line:#2e2e38; --brand:#5b9dff; --brand-soft:#1b2a44;
+      --warn:#ffab4a; --warn-soft:#3a2a13;
+      --info:#4fd6c8; --info-soft:#123330;
+      --ok:#3fd68f; --ok-soft:#12301f; --danger:#ff6b76; --danger-soft:#3a1a1d;
+      --c1:#1f3d63; --c2:#5a3d12; --c3:#1c4a30; --c4:#4f2449; --c5:#4d4513; --c6:#352f66;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",
+      "Noto Sans KR","Segoe UI",Roboto,sans-serif;
+    font-size:17px; line-height:1.75; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 20px 96px}
+  a{color:var(--brand); text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* ── 머리말 ─────────────────────────────────────────── */
+  header{padding:56px 0 28px; border-bottom:1px solid var(--line)}
+  header h1{margin:0 0 12px; font-size:34px; line-height:1.35; letter-spacing:-.03em}
+  .lede{margin:0 0 20px; font-size:18px; color:var(--text-sub)}
+  .meta{display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    font-size:14px; color:var(--text-mute)}
+  .meta .dot{opacity:.4}
+  .src-btn{display:inline-flex; align-items:center; gap:6px; margin-top:16px;
+    padding:10px 16px; border-radius:999px; background:var(--brand-soft);
+    color:var(--brand); font-size:14px; font-weight:600}
+  .src-btn:hover{text-decoration:none; filter:brightness(.97)}
+
+  /* ── 핵심 요약 ──────────────────────────────────────── */
+  .keypoints{margin:32px 0; padding:24px 26px; background:var(--surface);
+    border-radius:var(--radius)}
+  .keypoints h2{margin:0 0 14px; font-size:15px; font-weight:700; color:var(--brand);
+    letter-spacing:.02em}
+  .keypoints ol{margin:0; padding-left:20px}
+  .keypoints li{margin:8px 0; color:var(--text-sub)}
+  .keypoints li strong{color:var(--text)}
+
+  /* ── 목차 ──────────────────────────────────────────── */
+  /* 좁은 화면: 머리말 아래 상자. 넓은 화면(1100px+): 본문 오른쪽에 떠 있고,
+     지금 읽는 절이 파란색으로 표시돼요. */
+  nav.toc{margin:0 0 40px; padding:20px 24px; border:1px solid var(--line);
+    border-radius:var(--radius)}
+  nav.toc h2{margin:0 0 10px; font-size:14px; color:var(--text-mute); font-weight:600}
+  nav.toc ol{margin:0; padding-left:20px}
+  nav.toc li{margin:4px 0; font-size:15px}
+  nav.toc a{display:block; padding:3px 10px; margin-left:-10px; border-radius:8px;
+    color:var(--text-sub); line-height:1.5; transition:background .15s, color .15s}
+  nav.toc a:hover{text-decoration:none; color:var(--text)}
+  nav.toc a.active{color:var(--brand); font-weight:700; background:var(--brand-soft)}
+  @media (min-width:1100px){
+    .wrap{margin-left:max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2))}
+    nav.toc{position:fixed; z-index:20; top:72px; width:var(--tocw);
+      left:calc(max(20px, calc((100vw - var(--maxw) - var(--tocw) - 48px) / 2)) + var(--maxw) + 28px);
+      max-height:calc(100vh - 104px); overflow-y:auto; overscroll-behavior:contain;
+      margin:0; padding:14px 10px 14px 14px; background:var(--bg); scrollbar-width:thin}
+    nav.toc h2{margin-bottom:6px; font-size:13px}
+    nav.toc ol{list-style:none; padding:0}
+    nav.toc li{margin:1px 0; font-size:14px}
+    nav.toc a{margin-left:0; border-left:2px solid transparent; border-radius:0 8px 8px 0}
+    nav.toc a.active{border-left-color:var(--brand)}
+  }
+
+  /* ── 본문 ──────────────────────────────────────────── */
+  section{padding-top:16px; margin-bottom:44px; scroll-margin-top:24px}
+  section h2{margin:0 0 6px; font-size:25px; line-height:1.4; letter-spacing:-.02em}
+  section h3{margin:32px 0 6px; font-size:19px; letter-spacing:-.02em}
+  p{margin:14px 0}
+  ul,ol{padding-left:22px}
+  li{margin:6px 0}
+  strong{font-weight:700}
+
+  .stamp{display:inline-block; margin-bottom:14px; padding:3px 10px; border-radius:8px;
+    background:var(--surface-2); color:var(--text-mute);
+    font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums}
+  a.stamp:hover{background:var(--brand-soft); color:var(--brand); text-decoration:none}
+
+  :target{scroll-margin-top:24px}
+  li:target,.hit{background:var(--brand-soft); border-radius:8px; transition:background .6s}
+  .tail li.hit{padding-inline:8px; margin-inline:-8px}
+  /* 단어집·출처로 건너뛴 뒤 읽던 자리로 돌아가는 버튼 */
+  #jump-back{position:fixed; z-index:40; left:50%; transform:translateX(-50%);
+    bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+    padding:11px 18px; border:0; border-radius:999px; background:var(--brand); color:#fff;
+    font:inherit; font-size:15px; font-weight:600; cursor:pointer; touch-action:manipulation;
+    box-shadow:0 8px 24px rgba(0,0,0,.22)}
+
+  /* ── 그림 ──────────────────────────────────────────── */
+  figure{margin:28px 0}
+  figure img{width:100%; height:auto; display:block; border-radius:12px;
+    border:1px solid var(--line); background:var(--surface)}
+  figcaption{margin-top:10px; font-size:14px; color:var(--text-mute); line-height:1.6}
+  figcaption a{color:var(--text-mute); text-decoration:underline; text-underline-offset:3px}
+
+  /* ── 표 ────────────────────────────────────────────── */
+  .table-scroll{margin:26px 0; overflow-x:auto; -webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse; width:100%; min-width:460px; font-size:15.5px}
+  th,td{padding:13px 14px; text-align:left; border-bottom:1px solid var(--line);
+    vertical-align:top}
+  thead th{background:var(--surface); font-size:14px; color:var(--text-sub);
+    font-weight:700; white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  /* 화면보다 긴 표: 머리글이 읽는 동안 화면 위에 따라붙어요 (스크립트가 복제해서 띄워요) */
+  .thead-float{position:fixed; z-index:30; top:env(safe-area-inset-top, 0px); overflow:hidden;
+    background:var(--bg); box-shadow:0 4px 10px -4px rgba(0,0,0,.25)}
+  .thead-float table{min-width:0; table-layout:fixed; margin:0}
+  .thead-float th{box-sizing:border-box}
+  td code{font-size:13.5px}
+
+  /* ── 용어 팝업 ─────────────────────────────────────── */
+  /* 탭·클릭하면 카드가 고정돼요. 마우스는 올리기만 해도 미리 보여요. */
+  .term{border-bottom:1.5px dotted var(--brand); color:inherit; cursor:pointer;
+    background:none; border-radius:2px}
+  .term:hover,.term.open{background:var(--brand-soft)}
+  .term:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
+  #tip{position:fixed; z-index:50; width:max-content; max-width:min(360px, calc(100vw - 24px));
+    padding:14px 16px; background:var(--bg); color:var(--text);
+    border:1px solid var(--line); border-radius:14px;
+    font-size:14.5px; line-height:1.65; letter-spacing:-.01em;
+    box-shadow:0 10px 32px rgba(0,0,0,.18); opacity:0; visibility:hidden;
+    transition:opacity .12s ease}
+  #tip.on{opacity:1; visibility:visible}
+  #tip .tt{display:block; font-weight:700; font-size:15.5px}
+  #tip .te{display:block; margin-bottom:6px; font-size:12.5px; color:var(--text-mute)}
+  #tip .go{display:inline-block; margin-top:8px; font-size:13px; font-weight:600}
+
+  /* ── 박스 두 종류 ───────────────────────────────────
+     .more — 영상에 없던 내용을 바깥 출처에서 가져온 것 (출처 링크 필수)
+     .note — 문서를 읽는 데 필요한 안내 (재구성 영상 등, 출처 없음) */
+  aside{margin:26px 0; padding:20px 22px; border-radius:var(--radius)}
+  aside .tag{display:block; margin-bottom:8px; font-size:13px; font-weight:700}
+  aside p{margin:8px 0}
+  aside p:last-child{margin-bottom:0}
+  aside .cite{font-size:13.5px; color:var(--text-sub)}
+  aside.more{background:var(--warn-soft)}
+  aside.more .tag{color:var(--warn)}
+  aside.note{background:var(--info-soft)}
+  aside.note .tag{color:var(--info)}
+  aside .table-scroll{margin:12px 0 0}
+  aside table{min-width:320px; font-size:14.5px}
+  aside th,aside td{padding:9px 12px}
+
+  /* ── 직접 그린 그림 ────────────────────────────────── */
+  figure.diagram{padding:20px; border:1px solid var(--line); border-radius:12px;
+    background:var(--surface); overflow-x:auto}
+  /* 글자 크기는 svg 에 두고 text 가 물려받아요. 그래야 text 의 font-size 속성이 이겨요. */
+  figure.diagram svg{display:block; width:100%; height:auto; min-width:460px;
+    color:var(--text); font-family:inherit; font-size:13px}
+  figure.diagram svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  figure.diagram svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:1.5}
+  figure.diagram svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  figure.diagram svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  figure.diagram svg text{fill:var(--text)}
+  figure.diagram svg text.sub{fill:var(--text-mute); font-size:11.5px}
+  figure.diagram svg text.mono{font-family:"SF Mono",ui-monospace,Menlo,monospace; font-size:12px}
+  /* 범주색: .c1~.c6 은 칸·막대를 칠해요 */
+  svg .c1{fill:var(--c1)} svg .c2{fill:var(--c2)} svg .c3{fill:var(--c3)}
+  svg .c4{fill:var(--c4)} svg .c5{fill:var(--c5)} svg .c6{fill:var(--c6)}
+  svg .cell{stroke:var(--text-mute); stroke-width:1}
+  svg .ok{fill:var(--ok-soft); stroke:var(--ok); stroke-width:1.5}
+  svg .bad{fill:var(--danger-soft); stroke:var(--danger); stroke-width:1.5}
+  svg .ring{fill:none; stroke:var(--brand); stroke-width:2; stroke-dasharray:5 4}
+  svg .dim{opacity:.35}
+  svg .axis{stroke:var(--line); stroke-width:1}
+  svg marker path{fill:var(--text-mute); stroke:none}
+  svg .bar{fill:var(--brand)} svg .bar.alt{fill:var(--warn)}
+  figure.diagram pre.mermaid{margin:0; padding:0; border:0; background:none; text-align:center}
+
+  /* ── 직접 돌려 보기 (explore) ───────────────────────────
+     controls(버튼·슬라이더) · legend · stage(svg) · readout(현재 값·이벤트 로그) */
+  .explore{margin:28px 0; padding:18px; border:1px solid var(--line); border-radius:var(--radius);
+    background:var(--surface)}
+  .explore > .tag{display:block; margin-bottom:10px; font-size:13px; font-weight:700; color:var(--brand)}
+  .explore .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px}
+  .explore button{padding:8px 14px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); color:var(--text); font:inherit; font-size:14.5px; cursor:pointer;
+    touch-action:manipulation}
+  .explore button.primary{background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600}
+  .explore button:disabled{opacity:.45; cursor:default}
+  .explore label{display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text-sub)}
+  .explore input[type=range]{width:min(220px, 60vw); accent-color:var(--brand)}
+  .explore output,.explore .val{font-variant-numeric:tabular-nums; font-weight:700; color:var(--text)}
+  .explore .legend{display:flex; flex-wrap:wrap; gap:6px 14px; margin:0 0 10px; font-size:13px; color:var(--text-sub)}
+  .explore .legend i{display:inline-block; width:12px; height:12px; margin-right:5px; border-radius:3px;
+    vertical-align:-1px; border:1px solid var(--text-mute)}
+  .explore .stage{display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:14px}
+  .explore .stage > *{min-width:0}
+  .explore svg{display:block; width:100%; height:auto; color:var(--text); font-family:inherit; font-size:13px}
+  .explore svg text{fill:var(--text)}
+  .explore svg .box{fill:var(--bg); stroke:var(--line); stroke-width:1.5}
+  .explore svg .accent{fill:var(--brand-soft); stroke:var(--brand); stroke-width:2}
+  .explore svg .line{stroke:var(--text-mute); stroke-width:1.5; fill:none}
+  .explore svg .hot{stroke:var(--brand); stroke-width:2; fill:none}
+  .explore .readout{font-size:14px; color:var(--text-sub)}
+  .explore .events{max-height:220px; overflow:auto; margin:0; padding:10px 12px; list-style:none;
+    background:var(--bg); border:1px solid var(--line); border-radius:10px;
+    font-size:13px; line-height:1.55}
+  .explore .events li{margin:2px 0}
+  .explore .try{margin:14px 0 0; padding:12px 14px; background:var(--bg); border-radius:12px; font-size:15px}
+  .explore .try b{display:block; margin-bottom:4px; color:var(--brand); font-size:13px}
+  .explore .try ol{margin:0; padding-left:20px}
+  @media (max-width:640px){ .explore .stage{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ .explore *{transition:none!important; animation:none!important} }
+
+  /* ── 따라 하기 단계 · 체크리스트 ─────────────────────── */
+  ol.steps{list-style:none; counter-reset:step; padding:0; margin:20px 0}
+  ol.steps > li{counter-increment:step; position:relative; margin:0 0 14px; padding:14px 16px 14px 56px;
+    background:var(--surface); border-radius:12px}
+  ol.steps > li::before{content:counter(step); position:absolute; left:16px; top:14px; width:28px; height:28px;
+    border-radius:50%; background:var(--brand); color:#fff; font-weight:700; font-size:14px;
+    display:flex; align-items:center; justify-content:center}
+  ol.steps .done{display:block; margin-top:6px; font-size:14px; color:var(--text-mute)}
+  ol.steps .done::before{content:"확인 · "; font-weight:700; color:var(--info)}
+  ul.checklist{list-style:none; padding:0}
+  ul.checklist li{position:relative; padding-left:30px; margin:10px 0}
+  ul.checklist li::before{content:""; position:absolute; left:2px; top:6px; width:16px; height:16px;
+    border:2px solid var(--brand); border-radius:4px}
+
+  /* ── 단어집 ─────────────────────────────────────────── */
+  .g-filter{width:100%; margin:0 0 12px; padding:10px 14px; border:1px solid var(--line);
+    border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:15px}
+  dl.glossary{margin:0}
+  dl.glossary .g{padding:12px 4px; border-bottom:1px solid var(--line); scroll-margin-top:24px}
+  dl.glossary .g:target{background:var(--brand-soft); border-radius:8px; padding-inline:12px}
+  dl.glossary dt{font-weight:700}
+  dl.glossary dt .en{margin-left:8px; font-weight:400; font-size:13px; color:var(--text-mute)}
+  dl.glossary dd{margin:4px 0 0; font-size:15px; color:var(--text-sub)}
+
+  /* ── 인용 ──────────────────────────────────────────── */
+  blockquote{margin:24px 0; padding:4px 0 4px 18px; border-left:3px solid var(--line);
+    color:var(--text-sub)}
+  blockquote p{margin:6px 0}
+  blockquote cite{display:block; margin-top:8px; font-size:13.5px; color:var(--text-mute);
+    font-style:normal}
+
+  /* ── 코드 ──────────────────────────────────────────── */
+  code{padding:2px 6px; border-radius:6px; background:var(--surface-2);
+    font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,Consolas,monospace;
+    font-size:.88em}
+  pre{margin:22px 0; padding:18px 20px; border-radius:12px; background:var(--surface);
+    border:1px solid var(--line); overflow-x:auto; line-height:1.6}
+  pre code{padding:0; background:none; font-size:14px}
+  pre code.hljs{padding:0; background:none}
+
+  /* ── 꼬리말 ────────────────────────────────────────── */
+  .tail{margin-top:56px; padding-top:32px; border-top:1px solid var(--line)}
+  .tail h2{font-size:20px; margin:0 0 14px}
+  .tail + .tail{margin-top:40px}
+  .tail ol{padding-left:20px}
+  .tail li{margin:10px 0; font-size:15px; color:var(--text-sub); scroll-margin-top:24px}
+  footer{margin-top:48px; padding-top:24px; border-top:1px solid var(--line);
+    font-size:13.5px; color:var(--text-mute)}
+
+  @media (max-width:640px){
+    body{font-size:16px}
+    header{padding-top:36px}
+    header h1{font-size:27px}
+    section h2{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>개발의 정석 1화: 아키텍처, 혼돈에서 클린 아키텍처까지</h1>
+  <p class="lede">AI가 건드려도 되는 코드와 안 되는 코드를 나누는 법을 알아봐요</p>
+  <div class="meta">
+    <span>코드팩토리</span><span class="dot">·</span>
+    <span>영상 25:01</span><span class="dot">·</span>
+    <span>읽는 데 약 18분</span>
+  </div>
+  <a class="src-btn" href="https://www.youtube.com/watch?v=gP7l-Q3xW-g" target="_blank" rel="noopener">
+    원본 영상 보러 가기 →
+  </a>
+</header>
+
+<div class="keypoints">
+  <h2>핵심만 먼저</h2>
+  <ol>
+    <li>좋은 코드 구조의 핵심은 <span class="term" data-term="비즈니스 로직" data-en="Business logic" data-desc="서비스가 실제로 해야 하는 일과 규칙이에요. 글을 누가 고칠 수 있는지 정하는 코드가 여기에 들어가요." data-g="1">비즈니스 로직</span>을 가운데 두고, 바깥이 안쪽에 의존하게 만드는 거예요.</li>
+    <li>레이어드 아키텍처는 역할을 잘 나누지만, 핵심인 비즈니스 층이 아래층과 외부 API(Application Programming Interface)에 흔들려요.</li>
+    <li>헥사고날과 어니언은 <span class="term" data-term="인터페이스" data-en="Interface" data-desc="무엇을 받고 무엇을 돌려줄지만 정한 약속이에요. 실제 동작은 이 약속을 구현하는 클래스가 채워요." data-g="6">인터페이스</span>로 의존 방향을 뒤집어요. 업체를 바꿔도 어댑터만 새로 만들면 돼요.</li>
+    <li>클린 아키텍처는 <span class="term" data-term="도메인" data-en="Domain" data-desc="서비스가 다루는 핵심 개념과 규칙이 모인 영역이에요. 이 영상에서는 바깥 사정 때문에 바뀌면 안 되는 중심부를 가리켜요." data-g="3">도메인</span>을 다시 규칙(<span class="term" data-term="엔티티" data-en="Entity" data-desc="클린 아키텍처의 맨 안쪽에서 가장 중요한 업무 규칙을 담는 객체예요. ORM에서 테이블과 짝을 이루는 엔티티와는 쓰임이 달라요." data-g="9">엔티티</span>)과 절차(<span class="term" data-term="유스 케이스" data-en="Use case" data-desc="사용자가 원하는 일 하나를 끝내기까지의 절차를 담은 코드예요. 규칙 판단은 엔티티에 맡기고 순서를 챙겨요." data-g="10">유스 케이스</span>)로 나눠요.</li>
+    <li>AI(Artificial Intelligence)와 일할 때는 도메인 변경만 사람이 확인하고, 바깥 코드의 규격 위반은 <span class="term" data-term="빌드 타임 에러" data-en="Build-time error" data-desc="프로그램을 실행하기 전, 코드를 검사하고 변환하는 단계에서 나는 에러예요. 사용자가 만나기 전에 고칠 수 있어요." data-g="8">빌드 타임 에러</span>로 잡아요.</li>
+  </ol>
+</div>
+
+<nav class="toc">
+  <h2>목차</h2>
+  <ol>
+    <li><a href="#s1">왜 지금 아키텍처를 알아야 할까요?</a></li>
+    <li><a href="#s2">아키텍처가 없는 코드</a></li>
+    <li><a href="#s3">역할을 층으로 나누는 레이어드 아키텍처</a></li>
+    <li><a href="#s4">레이어드가 흔들리는 이유</a></li>
+    <li><a href="#s5">도메인을 가운데 두는 헥사고날과 어니언</a></li>
+    <li><a href="#s6">규칙과 절차를 나누는 클린 아키텍처</a></li>
+    <li><a href="#s7">AI에게 맡겨도 되는 곳과 안 되는 곳</a></li>
+    <li><a href="#corrections">자막 표기 바로잡기</a></li>
+    <li><a href="#glossary">이 글에 나온 용어</a></li>
+    <li><a href="#sources">참고한 곳</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="s1">
+  <a class="stamp" href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=0s" target="_blank" rel="noopener">00:00</a>
+  <h2>왜 지금 아키텍처를 알아야 할까요?</h2>
+<p>개발자들의 관심이 AI로 쏠린 지금, 왜 굳이 아키텍처를 배울까요? 발표자는 손으로 코딩할 때만 쓰는 지식이 아니라고 말해요. AI에게 일을 맡길 때 오히려 더 쓸모가 있다는 거예요.</p>
+<p>아키텍처라는 말은 범위가 넓어요. 화면 왼쪽은 서버를 어떻게 배치할지 정하는 인프라 아키텍처, 오른쪽은 코드를 어떻게 나눌지 정하는 코드 아키텍처예요. 이 영상은 오른쪽만 다뤄요. MSA(Microservice Architecture) 같은 인프라 이야기는 나오지 않아요.</p>
+<figure>
+  <img src="assets/frame-0108.webp" alt="서버가 그려진 인프라 카드와 폴더 안에 도형이 든 코드 카드를 나란히 놓은 그림">
+  <figcaption>
+    오늘의 주제는 오른쪽 카드예요. 폴더 안의 조각을 어떻게 나누고 이을지 이야기해요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=68s" target="_blank" rel="noopener">영상 01:08에서 보기</a>
+  </figcaption>
+</figure>
+<h3>AI와 일할 때 흔히 생기는 세 가지 문제</h3>
+<p>AI에게 수정을 계속 시키다 보면 비슷한 일이 반복돼요. 컨베이어 위의 빨간 카드 세 장이 그 모습이에요. 왼쪽부터 원래 없던 버그가 생기고, 고치면 안 되는 곳을 고치고, 다 됐다고 했는데 실제로는 안 되는 경우예요. 아키텍처를 알면 이 문제를 막을 기준을 세울 수 있어요.</p>
+<figure>
+  <img src="assets/frame-0126.webp" alt="로봇 팔 앞 컨베이어에 느낌표, 열린 자물쇠, 엑스 표시가 그려진 빨간 카드 세 장이 놓인 그림">
+  <figcaption>
+    가운데 열린 자물쇠가 건드리면 안 되는 곳을 건드린 경우예요. 뒤에서 이 자물쇠를 잠그는 방법을 배워요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=86s" target="_blank" rel="noopener">영상 01:26에서 보기</a>
+  </figcaption>
+</figure>
+<h3>네 단계로 보는 흐름</h3>
+<p>발표자는 이야기를 네 단계로 나눠요. 선반 그림을 왼쪽부터 읽으면 돼요. 아무 구조가 없는 카오스, 층으로 나눈 Layered, 한 테두리로 묶은 Hexagonal과 Onion, 마지막이 Clean이에요.</p>
+<p>이 구분에 정해진 답이 있는 건 아니에요. 앞 단계의 단점이 다음 단계를 어떻게 불렀는지 설명하기 좋아서 이렇게 나눴다고 해요. 헥사고날과 어니언도 원래는 다른 사람이 만든 것인데, 영상에서는 하나로 묶어요.</p>
+<figure>
+  <img src="assets/frame-2129.webp" alt="카오스, Layered, Hexagonal과 Onion, Clean 모형이 선반 위에 화살표로 이어진 그림">
+  <figcaption>
+    Hexagonal과 Onion만 한 칸에 묶여 있어요. 이름은 달라도 핵심 생각이 같아서예요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1289s" target="_blank" rel="noopener">영상 21:29에서 보기</a>
+  </figcaption>
+</figure>
+</section>
+
+<section id="s2">
+  <a class="stamp" href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=156s" target="_blank" rel="noopener">02:36</a>
+  <h2>아키텍처가 없는 코드</h2>
+<p>아키텍처가 없는 코드는 혼자 하는 가게와 비슷해요. 화면 속 점원 한 명의 머리 위에 주문서와 냄비, 서빙 접시가 차곡차곡 쌓여 있죠. 주문도 요리도 서빙도 계산도 한 사람이 해요.</p>
+<figure>
+  <img src="assets/frame-0246.webp" alt="점원 한 명의 머리 위에 주문서, 냄비, 서빙 접시 카드가 쌓여 있고 옆에 노점이 있는 그림">
+  <figcaption>
+    일은 돌아가지만 체계가 없어요. 역할을 나눌 사람도 기준도 없는 상태예요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=166s" target="_blank" rel="noopener">영상 02:46에서 보기</a>
+  </figcaption>
+</figure>
+<p>코드로 치면 함수 하나가 몇천 줄, 길게는 만 줄까지 늘어나요. 여기저기서 복사해 붙인 코드가 쌓이면 이렇게 되기 쉬워요. 아래 그림에서 테이프로 덧붙인 조각이 복사해 온 코드이고, 양옆의 곡선이 서로 얽힌 관계예요. 하나를 바꾸면 영향을 받는 코드가 수백, 수천 줄이 돼요. 흔히 말하는 <span class="term" data-term="스파게티 코드" data-en="Spaghetti code" data-desc="여러 부분이 복잡하게 얽혀서 한 곳을 고치면 어디가 깨질지 알기 어려운 코드예요." data-g="4">스파게티 코드</span>예요.</p>
+<figure>
+  <img src="assets/frame-0316.webp" alt="긴 코드 종이에 테이프로 붙인 조각이 두 군데 있고 줄과 줄을 잇는 곡선이 여러 개 그려진 그림">
+  <figcaption>
+    곡선이 많을수록 한 줄을 고칠 때 함께 확인할 곳이 늘어나요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=196s" target="_blank" rel="noopener">영상 03:16에서 보기</a>
+  </figcaption>
+</figure>
+<p>발표자는 예전 개발자들이 파이썬 코드를 반기지 않던 이유 중 하나도 여기서 찾아요. 파이썬은 데이터 분석처럼 혼자 하는 작업에 많이 쓰였고, 비전공자도 많이 썼어요. 그래서 유지보수를 생각하지 않은 코드가 많았다는 설명이에요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>영상은 파이썬이 데이터 분석처럼 혼자 하는 작업을 위해 개발된 언어라는 식으로 말해요. 파이썬 공식 문서의 설명은 달라요. 귀도 반 로섬은 Amoeba라는 분산 운영체제의 시스템 관리를 더 편하게 하려고 파이썬을 만들기 시작했어요. 공식 문서는 지금의 파이썬을 여러 문제에 두루 쓰는 범용 언어로 소개해요.</p>
+  <p class="cite">출처: <a href="https://docs.python.org/3/faq/general.html" target="_blank" rel="noopener">Python 공식 문서 — General Python FAQ</a></p>
+</aside>
+<h3>이 상태가 늘 나쁜 건 아니에요</h3>
+<p>평생 혼자 운영하고 더 고칠 생각이 없다면 문제가 없어요. 달라지는 건 규모를 키울 때예요. 직원을 뽑고 두 번째 지점을 내려면 반복할 업무와 체계가 필요해지죠. 코드도 똑같아요. 조각을 깔끔하게 나눠서 조립하는 방법을 고민하게 되고, 그 고민이 아키텍처예요.</p>
+</section>
+
+<section id="s3">
+  <a class="stamp" href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=266s" target="_blank" rel="noopener">04:26</a>
+  <h2>역할을 층으로 나누는 레이어드 아키텍처</h2>
+<p>가장 단순하고 가장 많이 쓰는 방법이 레이어드 아키텍처예요. 기본 생각은 역할별로 일을 나누는 거예요.</p>
+<p>식당을 떠올리면 쉬워요. 새로 온 직원에게 모든 일을 시키지 않고 홀, 주방, 창고에 한 명씩 맡겨요. 그러면 맡은 일만 집중해서 가르칠 수 있어요. 그림에서는 주방의 표시등만 빨간색이에요. 문제가 생겨도 그 구역 안에서 찾아 막을 수 있다는 뜻이에요.</p>
+<figure>
+  <img src="assets/frame-0456.webp" alt="식당 차양 아래 홀, 주방, 창고 구역마다 직원이 한 명씩 서 있고 주방 표시등만 빨간 그림">
+  <figcaption>
+    주방에 문제가 생겨도 홀과 창고의 표시등은 그대로예요. 역할을 나누면 문제도 나뉘어요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=296s" target="_blank" rel="noopener">영상 04:56에서 보기</a>
+  </figcaption>
+</figure>
+<h3>네 개의 층</h3>
+<p>코드에서는 보통 네 층으로 나눠요. 화면의 Presentation, Business, Persistence, Database가 그 이름이에요. 요청은 왼쪽에서 오른쪽으로 넘어가요.</p>
+<figure>
+  <img src="assets/frame-0626.webp" alt="Presentation, Business, Persistence, Database 네 개의 기계가 나란히 놓인 그림">
+  <figcaption>
+    도형과 색을 기억해 두면 좋아요. 뒤의 그림에서도 주황 동그라미가 Presentation, 청록 세모가 Business예요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=386s" target="_blank" rel="noopener">영상 06:26에서 보기</a>
+  </figcaption>
+</figure>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>층</th><th>식당에 비유하면</th><th>하는 일</th><th>영상 속 코드</th></tr></thead>
+    <tbody>
+      <tr><td>Presentation</td><td>홀</td><td>사용자의 요청을 받고 응답을 내보내요</td><td><code>PostsController</code></td></tr>
+      <tr><td>Business</td><td>주방</td><td>서비스가 실제로 해야 할 일을 순서대로 실행해요</td><td><code>updatePost()</code>가 있는 서비스</td></tr>
+      <tr><td>Persistence</td><td>재료를 꺼내고 넣는 일</td><td>데이터베이스에 어떤 명령을 보낼지 정해요</td><td><code>PostsRepository</code></td></tr>
+      <tr><td>Database</td><td>저장 창고</td><td>데이터를 실제로 보관해요</td><td>—</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>꼭 네 개여야 하는 건 아니에요. 더 많이 나누기도 하고 더 적게 나누기도 해요. 프론트엔드에만, 백엔드에만, 또는 둘을 합친 풀스택 전체에 적용할 수도 있어요.</p>
+<h3>글 수정 요청 하나를 따라가 봐요</h3>
+<p>영상은 글을 수정하는 요청 <code>PATCH /posts/42</code>를 예로 들어요. 먼저 컨트롤러가 요청을 받아요. 코드에서 색칠된 <code>id: number</code>와 <code>body: string</code>이 요청에서 꺼낸 값이에요. 컨트롤러는 이 값을 해석해서 아래쪽 <code>this.posts.updatePost()</code>로 넘기기만 해요.</p>
+<figure>
+  <img src="assets/frame-0750.webp" alt="PATCH /posts/42 요청과 이를 받는 PostsController 클래스 코드. id와 body 매개변수가 강조돼 있다">
+  <figcaption>
+    컨트롤러에는 수정 권한이나 저장 방법이 나오지 않아요. 받아서 넘기는 일만 해요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=470s" target="_blank" rel="noopener">영상 07:50에서 보기</a>
+  </figcaption>
+</figure>
+<p>다음은 서비스예요. <code>updatePost()</code>를 위에서 아래로 읽으면 글을 찾고, 없으면 에러를 던지고, 권한을 확인하고, 마지막에 저장해요. 관리자 모드면 관리자인지, 아니면 글쓴이 본인인지 확인하죠. 강조된 <code>this.posts.update</code>가 안에서 무슨 일을 하는지 서비스는 몰라요.</p>
+<figure>
+  <img src="assets/frame-0826.webp" alt="updatePost 함수 코드. 글 찾기, 권한 확인, 에러 처리 뒤 this.posts.update 호출이 강조돼 있다">
+  <figcaption>
+    업무 순서가 한눈에 읽혀요. 저장하는 방법은 다음 층의 일이라 여기에 없어요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=506s" target="_blank" rel="noopener">영상 08:26에서 보기</a>
+  </figcaption>
+</figure>
+<p>그 안을 정하는 곳이 리포지토리예요. 강조된 <code>this.rows.update(id, changes)</code>가 데이터베이스로 가는 명령이에요. 이 예제는 TypeORM을 써요. 객체 형태로 쓴 코드를 SQL(Structured Query Language)로 바꿔 주는 <span class="term" data-term="ORM" data-en="Object-Relational Mapping" data-desc="데이터베이스의 표를 코드 속 객체처럼 다루게 해 주는 도구예요. SQL을 직접 쓰는 일을 줄여 줘요." data-g="5">ORM(Object-Relational Mapping)</span> 라이브러리예요. 저장이 끝나면 결과가 거꾸로 올라가 사용자에게 응답으로 나가요.</p>
+<figure>
+  <img src="assets/frame-0841.webp" alt="PostsRepository 클래스 코드. findById와 update 메서드가 있고 this.rows.update 호출이 강조돼 있다">
+  <figcaption>
+    서비스의 update와 이름은 같지만, 여기서는 저장소에 보낼 명령을 다뤄요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=521s" target="_blank" rel="noopener">영상 08:41에서 보기</a>
+  </figcaption>
+</figure>
+<h3>고칠 곳을 찾기 쉬워져요</h3>
+<p>층마다 파일이 따로 있어요. 요청과 응답을 바꾸려면 <code>posts.controller.ts</code>, 업무 규칙을 바꾸려면 <code>posts.service.ts</code>, 저장 방식을 바꾸려면 <code>posts.repository.ts</code>를 열면 돼요. 그래서 유지보수가 훨씬 쉬워져요.</p>
+<figure>
+  <img src="assets/frame-0931.webp" alt="네 층 옆에 posts.controller.ts, posts.service.ts, posts.repository.ts 파일 이름이 붙은 그림">
+  <figcaption>
+    바꾸고 싶은 것이 정해지면 열어야 할 파일도 정해져요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=571s" target="_blank" rel="noopener">영상 09:31에서 보기</a>
+  </figcaption>
+</figure>
+</section>
+
+<section id="s4">
+  <a class="stamp" href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=572s" target="_blank" rel="noopener">09:32</a>
+  <h2>레이어드가 흔들리는 이유</h2>
+<p>역할을 나눠도 프로젝트가 커지면 다시 관리가 어려워져요. 이번에는 <span class="term" data-term="의존성" data-en="Dependency" data-desc="어떤 코드가 다른 코드를 알고 불러 써야만 동작하는 관계예요. 불리는 쪽이 바뀌면 부르는 쪽도 고쳐야 할 수 있어요." data-g="2">의존성</span>이 문제예요. 위층이 아래층을 불러 쓰기 때문에, 아래가 바뀌면 위도 흔들려요.</p>
+<p>그림의 오른쪽 메모 두 장을 비교해 보세요. Persistence의 정의는 <code>update(id, changes, reason)</code>으로 바뀌었는데, Business의 호출은 예전 모양인 <code>this.posts.update(id, {…})</code>예요. 둘이 어긋나면서 위쪽 층이 빨갛게 변해요.</p>
+<figure>
+  <img src="assets/frame-0956.webp" alt="Persistence 층의 update 정의가 바뀌자 Business와 Presentation 층까지 빨갛게 표시된 그림. 호출과 정의 메모가 붙어 있다">
+  <figcaption>
+    고친 곳은 Persistence인데 경고는 그 위까지 번져요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=596s" target="_blank" rel="noopener">영상 09:56에서 보기</a>
+  </figcaption>
+</figure>
+<h3>정작 지켜야 할 것이 가운데 끼어 있어요</h3>
+<p>서비스에서 가장 지키고 싶은 건 비즈니스 로직이에요. 화면에서 코어 밸류라고 적힌 청록색 상자예요. 화면이 바뀌든 저장소가 바뀌든 쉽게 달라지면 안 되는 부분이죠. 그런데 왼쪽 화살표를 보면 Business도 아래의 Persistence에 기대고 있어요. 바깥 사정 때문에 핵심이 바뀔 수 있는 위치예요.</p>
+<figure>
+  <img src="assets/frame-1020.webp" alt="네 층 중 Business만 강조되고 코어 밸류라는 이름표가 붙은 그림. 왼쪽 의존 화살표가 아래로 향한다">
+  <figcaption>
+    Business에서 나가는 화살표가 문제예요. 핵심이 바깥에 기대고 있다는 뜻이에요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=620s" target="_blank" rel="noopener">영상 10:20에서 보기</a>
+  </figcaption>
+</figure>
+<h3>유해 글 검사를 붙여 보면</h3>
+<p>예를 들어 유해한 글이면 저장을 거절하기로 했어요. 코드만으로 판단하기 어려우니 AI 업체의 API를 불러요. 강조된 <code>this.openai</code>가 서비스 함수 한가운데 들어왔어요. 모델 이름인 <code>omni-moderation-latest</code>도 그대로 박혀 있죠.</p>
+<figure>
+  <img src="assets/frame-1056.webp" alt="updatePost 함수 안에서 this.openai.moderations.create를 직접 호출하는 코드. 조건식 자리는 비어 있다">
+  <figcaption>
+    권한을 확인하는 업무 코드 바로 아래에 특정 업체의 호출 방식이 섞였어요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=656s" target="_blank" rel="noopener">영상 10:56에서 보기</a>
+  </figcaption>
+</figure>
+<p>AI 업체는 여럿이고, 요청과 응답의 모양이 저마다 달라요. 그런데 서비스가 알고 싶은 건 이 글이 유해한지 아닌지 하나뿐이에요. 업체를 Anthropic으로 바꾸면 플러그 모양이 맞지 않아 Business가 빨갛게 변해요. 우리의 핵심 코드가 남의 API 때문에 바뀌는 셈이에요. 영상은 바로 이 상황을 피하자고 말해요.</p>
+<figure>
+  <img src="assets/frame-1132.webp" alt="Business 층에 Anthropic 플러그가 맞지 않아 Business가 빨갛게 표시된 그림">
+  <figcaption>
+    업체만 바꿨는데 코어 밸류가 있는 층을 고쳐야 해요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=692s" target="_blank" rel="noopener">영상 11:32에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>실제 응답도 이렇게 달라요. OpenAI의 moderation API는 결과에 <code>flagged</code>와 분류별 <code>categories</code>를 담아 줘요. Claude 공식 가이드의 예제는 모델에게 <code>violation</code>이라는 참·거짓 값이 든 JSON(JavaScript Object Notation)을 쓰라고 시킨 뒤, 그 글자를 직접 해석해요.</p>
+  <p>둘 다 <code>true</code>가 문제 있는 글이라는 뜻이에요. 뒤에 나올 <code>isAllowed</code>는 반대로 <code>true</code>가 허용이에요. 이 차이를 맞추는 일도 어댑터가 맡으면 돼요.</p>
+  <p class="cite">출처: <a href="https://developers.openai.com/api/docs/guides/moderation" target="_blank" rel="noopener">OpenAI 문서 — Moderation</a>, <a href="https://platform.claude.com/docs/en/about-claude/use-case-guides/content-moderation" target="_blank" rel="noopener">Claude 문서 — Content moderation</a></p>
+</aside>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>영상은 층 사이의 의존을 다뤄요. 마틴 파울러는 규모 문제도 함께 짚어요. 한 층이 너무 커지면 맨 위를 업무 영역별 모듈로 먼저 나누고, 층은 그 모듈 안에서 나누라고 권해요.</p>
+  <p class="cite">출처: <a href="https://martinfowler.com/bliki/PresentationDomainDataLayering.html" target="_blank" rel="noopener">Martin Fowler — Presentation Domain Data Layering</a></p>
+</aside>
+</section>
+
+<section id="s5">
+  <a class="stamp" href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=708s" target="_blank" rel="noopener">11:48</a>
+  <h2>도메인을 가운데 두는 헥사고날과 어니언</h2>
+<p>해법은 위아래로 쌓던 층을 안과 밖으로 바꾸는 거예요. 비즈니스 로직을 한가운데 두고, 나머지가 모두 안쪽에 의존하게 만들어요. 이 가운데 영역을 도메인이라고도 불러요. 헥사고날 아키텍처와 어니언 아키텍처가 함께 강조하는 생각이에요.</p>
+<p>육각형 안에 Business가 있고, 밖에 OpenAI와 Persistence가 있어요. 화살표 두 개가 모두 밖에서 안으로 향해요. OpenAI에 빨간 느낌표가 떠도 육각형 안은 그대로예요.</p>
+<figure>
+  <img src="assets/frame-1218.webp" alt="육각형 안에 Business가 있고 바깥의 OpenAI와 Persistence에서 안쪽으로 화살표가 들어오는 그림">
+  <figcaption>
+    바깥에 문제가 생겨도 안으로 번지지 않아요. 화살표 방향이 그 차이를 만들어요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=738s" target="_blank" rel="noopener">영상 12:18에서 보기</a>
+  </figcaption>
+</figure>
+<p>식당으로 치면 주방이 납품 규격을 먼저 정하는 거예요. 업체에는 그 규격만 전달해요. 업체가 바뀌어도 같은 규격으로 들어오니 레시피는 그대로 쓸 수 있어요.</p>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>세 이름의 출발점은 이래요. 앨리스터 코번이 2005년 글에서 헥사고날을 포트와 어댑터라는 이름으로 설명했어요. 제프리 팔레르모는 2008년에 어니언을 소개하면서, 인프라를 바깥으로 빼고 어댑터를 쓴다는 전제가 헥사고날과 같다고 적었어요. 로버트 마틴은 2012년 클린 아키텍처 글에서 둘을 앞선 사례로 들어요.</p>
+  <p>육각형의 숫자 6에는 뜻이 없어요. 코번은 포트와 어댑터를 그려 넣을 자리가 필요해서 육각형을 골랐다고 해요.</p>
+  <p class="cite">출처: <a href="https://alistair.cockburn.us/hexagonal-architecture/" target="_blank" rel="noopener">Alistair Cockburn — Hexagonal Architecture</a>, <a href="https://jeffreypalermo.com/2008/07/the-onion-architecture-part-1/" target="_blank" rel="noopener">Jeffrey Palermo — The Onion Architecture: part 1</a>, <a href="https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html" target="_blank" rel="noopener">Robert C. Martin — The Clean Architecture</a></p>
+</aside>
+<h3>뒤집어야 할 화살표는 아래쪽이에요</h3>
+<p>입구 쪽은 손댈 게 없어요. 그림에서 진하게 남은 화살표처럼 Presentation은 원래 Business에 의존하고 있었어요. 문제는 흐리게 처리된 아래쪽과 오른쪽이에요. Business가 Persistence와 OpenAI에 기대는 방향을 거꾸로 돌려야 해요.</p>
+<figure>
+  <img src="assets/frame-1318.webp" alt="Presentation에서 Business로 가는 화살표만 진하고 Persistence, Database, OpenAI는 흐리게 처리된 그림">
+  <figcaption>
+    위쪽 화살표는 이미 핵심을 향해요. 나머지 방향만 바꾸면 돼요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=798s" target="_blank" rel="noopener">영상 13:18에서 보기</a>
+  </figcaption>
+</figure>
+<h3>인터페이스로 약속만 정해요</h3>
+<p>방향을 돌리는 도구가 인터페이스예요. 실제 동작은 쓰지 않고 무엇을 받고 무엇을 돌려줄지만 정해요. 화면의 <code>ContentChecker</code>는 글 <code>body</code>를 받아 참이나 거짓을 돌려준다는 약속이에요. 이름이 <code>isAllowed</code>라서 참이면 허용이에요.</p>
+<p>서비스는 이 약속만 불러요. 안에서 OpenAI를 쓰는지 Anthropic을 쓰는지는 몰라요. 그래서 검사 방법이 정해지기 전에도 비즈니스 로직을 먼저 완성할 수 있어요.</p>
+<figure>
+  <img src="assets/frame-1420.webp" alt="PostsService에 달린 빈 소켓과 그 규격인 ContentChecker 인터페이스 코드">
+  <figcaption>
+    아직 아무것도 꽂히지 않았는데 빌드 표시등은 켜져 있어요. 약속만으로 서비스를 완성할 수 있어요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=860s" target="_blank" rel="noopener">영상 14:20에서 보기</a>
+  </figcaption>
+</figure>
+<p>실제 동작은 바깥의 클래스가 채워요. <code>OpenAiContentChecker</code>는 <code>implements ContentChecker</code>라고 선언하고, 약속한 모양 그대로 구현해요. 두 코드 상자의 <code>isAllowed</code> 줄이 똑같은지 비교해 보세요.</p>
+<figure>
+  <img src="assets/frame-1448.webp" alt="OpenAiContentChecker 클래스가 ContentChecker 인터페이스를 구현해 PostsService의 소켓에 꽂히는 그림">
+  <figcaption>
+    서비스가 업체에 맞추는 게 아니라, 업체용 코드가 서비스의 규격에 맞춰요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=888s" target="_blank" rel="noopener">영상 14:48에서 보기</a>
+  </figcaption>
+</figure>
+<h3>규격이 틀리면 실행 전에 알아요</h3>
+<p>업체를 바꾸면 클래스를 하나 새로 만들어요. 이때 약속을 어기면 바로 드러나요. 화면의 <code>AnthropicContentChecker</code>는 참·거짓 대신 문자열 <code>Promise&lt;string&gt;</code>을 돌려줘요. 그래서 빌드 단계가 빨갛게 변하고 <code>TS2416</code> 에러가 떠요.</p>
+<figure>
+  <img src="assets/frame-1510.webp" alt="AnthropicContentChecker가 boolean 대신 string을 돌려줘서 빌드가 막히고 TS2416 에러가 표시된 그림">
+  <figcaption>
+    에러 문장이 어디가 어긋났는지까지 알려 줘요. 사람도 AI도 바로 고칠 수 있어요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=910s" target="_blank" rel="noopener">영상 15:10에서 보기</a>
+  </figcaption>
+</figure>
+<blockquote>
+  <p>빌드 타임 에러가 제일 좋은 에러입니다.</p>
+  <cite>— 영상 14:44</cite>
+</blockquote>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>영상은 약속을 어기면 프로그램이 아예 실행되지 않는다고 말해요. TypeScript에서는 설정이 하나 필요해요. <code>tsc</code>는 타입 에러가 있어도 기본으로 JavaScript 파일을 만들어요. <code>noEmitOnError</code>의 기본값이 <code>false</code>라서예요. 이 옵션을 켜거나, 타입 검사가 실패하면 배포를 멈추게 해 두세요.</p>
+  <p>화면의 코드는 NestJS에서 쓰는 모양이에요. NestJS에서 이 구조를 만들 때도 주의할 점이 있어요. 인터페이스는 컴파일하면 사라져서 주입 토큰으로 쓸 수 없어요. 문자열이나 <code>Symbol</code> 토큰을 따로 만들거나 추상 클래스를 써야 해요.</p>
+  <p class="cite">출처: <a href="https://www.typescriptlang.org/tsconfig/noEmitOnError.html" target="_blank" rel="noopener">TypeScript — noEmitOnError</a>, <a href="https://www.typescriptlang.org/docs/handbook/2/basic-types.html" target="_blank" rel="noopener">TypeScript Handbook — The Basics</a>, <a href="https://docs.nestjs.com/fundamentals/custom-providers" target="_blank" rel="noopener">NestJS 문서 — Custom providers</a></p>
+</aside>
+<h3>포트와 어댑터</h3>
+<p>이렇게 인터페이스로 의존을 뒤집는 방식을 <span class="term" data-term="포트 앤 어댑터 패턴" data-en="Ports and Adapters" data-desc="안쪽이 연결 규격(포트)을 정하고, 바깥 기술마다 그 규격에 맞추는 코드(어댑터)를 두는 방식이에요. 헥사고날 아키텍처의 다른 이름이기도 해요." data-g="7">포트 앤 어댑터 패턴</span>이라고 해요. 화면에서 서비스 옆의 소켓이 포트, 거기에 꽂힌 <code>OpenAiContentChecker</code>가 어댑터예요. 소켓 모양은 안쪽에서 정하고, 바깥은 그 모양에 맞춰야만 꽂을 수 있어요.</p>
+<figure>
+  <img src="assets/frame-1555.webp" alt="PostsService 쪽 소켓에 포트, OpenAiContentChecker 클래스에 어댑터라는 이름표가 붙은 그림">
+  <figcaption>
+    청록색 테두리가 포트까지 감싸고 있어요. 규격은 바깥이 아니라 안쪽의 것이에요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=955s" target="_blank" rel="noopener">영상 15:55에서 보기</a>
+  </figcaption>
+</figure>
+<p>업체를 OpenAI에서 Anthropic으로 바꾼다고 해 봐요. 두 구조에서 손댈 곳을 나란히 그리면 차이가 보여요. 위쪽은 핵심인 서비스를 고쳐야 하고, 아래쪽은 어댑터 하나만 새로 만들면 돼요.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 660 330" role="img" aria-label="AI 업체를 바꿀 때 고치는 곳 비교. 직접 부르면 PostsService를 고치고, 포트로 나누면 어댑터만 새로 만든다">
+    <defs><marker id="arrow-swap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+    <text x="10" y="22">서비스가 업체를 직접 부를 때</text>
+    <rect class="bad" x="10" y="38" width="190" height="66" rx="10"/>
+    <text class="mono" x="105" y="66" text-anchor="middle">PostsService</text>
+    <text class="sub" x="105" y="88" text-anchor="middle">여기를 고쳐요</text>
+    <path class="line" d="M202 71 H440" marker-end="url(#arrow-swap)"/>
+    <text class="sub" x="320" y="60" text-anchor="middle">직접 의존</text>
+    <rect class="box" x="444" y="38" width="206" height="66" rx="10"/>
+    <text x="547" y="66" text-anchor="middle">OpenAI → Anthropic</text>
+    <text class="sub" x="547" y="88" text-anchor="middle">업체가 바뀌어요</text>
+    <text x="10" y="156">포트로 나눴을 때</text>
+    <rect class="ok" x="10" y="172" width="150" height="66" rx="10"/>
+    <text class="mono" x="85" y="200" text-anchor="middle">PostsService</text>
+    <text class="sub" x="85" y="222" text-anchor="middle">그대로예요</text>
+    <path class="line" d="M162 205 H206" marker-end="url(#arrow-swap)"/>
+    <rect class="ok" x="210" y="172" width="170" height="66" rx="10"/>
+    <text class="mono" x="295" y="200" text-anchor="middle">ContentChecker</text>
+    <text class="sub" x="295" y="222" text-anchor="middle">포트 · 그대로예요</text>
+    <path class="line" d="M442 205 H384" marker-end="url(#arrow-swap)"/>
+    <rect class="accent" x="444" y="172" width="206" height="66" rx="10"/>
+    <text class="mono" x="547" y="200" text-anchor="middle" font-size="12">AnthropicContentChecker</text>
+    <text class="sub" x="547" y="222" text-anchor="middle">어댑터 · 새로 만들어요</text>
+    <g class="dim">
+      <rect class="box" x="444" y="256" width="206" height="58" rx="10"/>
+      <text class="mono" x="547" y="281" text-anchor="middle" font-size="12">OpenAiContentChecker</text>
+      <text class="sub" x="547" y="302" text-anchor="middle">어댑터 · 빼요</text>
+    </g>
+  </svg>
+  <figcaption>화살표는 의존하는 방향이에요. 아래쪽 그림에서는 오른쪽 화살표가 안으로 돌아서서, 변화가 어댑터에서 멈춰요. 영상의 예제를 한 장으로 옮겨 그렸어요.</figcaption>
+</figure>
+<h3>의존성 역전 원칙</h3>
+<p>이렇게 방향을 뒤집는 원칙을 DIP(Dependency Inversion Principle)라고 불러요. 발표자는 이것을 모든 좋은 아키텍처의 기본으로 꼽아요. 아래 두 장면은 뒤집기 전과 후예요.</p>
+<p>앞 장면에서는 바닥의 의존 화살표가 서비스에서 양쪽 바깥으로 나가요. 뒤 장면에서는 양쪽에서 서비스로 들어와요. 저장소 쪽도 달라졌어요. <code>PostsRepository</code>가 있던 자리에 <code>PostStore</code>라는 포트가 생기고, <code>TypeOrmPostStore</code>가 어댑터로 꽂혔어요.</p>
+<figure>
+  <img src="assets/frame-1640.webp" alt="PostsService에서 데이터베이스 쪽과 Anthropic 쪽으로 의존 화살표가 나가는 그림">
+  <figcaption>
+    뒤집기 전이에요. 핵심이 양쪽 바깥에 기대고 있어요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1000s" target="_blank" rel="noopener">영상 16:40에서 보기</a>
+  </figcaption>
+</figure>
+<figure>
+  <img src="assets/frame-1655.webp" alt="데이터베이스 쪽과 Anthropic 쪽에서 PostsService로 의존 화살표가 들어오는 그림. PostStore 포트가 추가됐다">
+  <figcaption>
+    뒤집은 뒤예요. 저장소에도 포트가 생기면서 두 화살표가 모두 안쪽을 향해요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1015s" target="_blank" rel="noopener">영상 16:55에서 보기</a>
+  </figcaption>
+</figure>
+<h3>이미 쓰고 있는 예</h3>
+<p>Vercel 같은 곳의 <span class="term" data-term="AI 게이트웨이" data-en="AI gateway" data-desc="앱과 여러 AI 업체 사이에서 요청을 대신 전달하는 서비스예요. 앱은 같은 방식으로 부르고 뒤의 모델만 바꿀 수 있어요." data-g="11">AI 게이트웨이</span>를 쓰면 여러 모델을 하나의 API로 부를 수 있어요. 발표자는 이것도 같은 원리라고 설명해요. 위쪽 상자처럼 게이트웨이가 일정한 규격을 정해 두고, 그 뒤에 OpenAI와 Anthropic을 갈아 끼우는 구조예요.</p>
+<figure>
+  <img src="assets/frame-1725.webp" alt="AnthropicContentChecker와 여러 AI 업체 사이에 AI Gateway가 놓인 그림">
+  <figcaption>
+    게이트웨이에게는 AI를 일관된 규격으로 부르는 일이 핵심 로직이에요. 뒤에 무엇을 꽂든 그 규격은 그대로예요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1045s" target="_blank" rel="noopener">영상 17:25에서 보기</a>
+  </figcaption>
+</figure>
+<p>ORM도 비슷해요. 왼쪽에 데이터베이스가 세 개 있지만 <code>TypeOrmPostStore</code>가 만나는 상대는 ORM 하나예요. 그래서 부르는 코드는 같은 모양을 유지하고, 실제 저장소는 여러 가지 중에 고를 수 있어요.</p>
+<figure>
+  <img src="assets/frame-1756.webp" alt="세 개의 데이터베이스와 TypeOrmPostStore 사이에 ORM이 놓인 그림">
+  <figcaption>
+    ORM이 지키는 것은 데이터베이스를 부르는 규격이에요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1076s" target="_blank" rel="noopener">영상 17:56에서 보기</a>
+  </figcaption>
+</figure>
+</section>
+
+<section id="s6">
+  <a class="stamp" href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1128s" target="_blank" rel="noopener">18:48</a>
+  <h2>규칙과 절차를 나누는 클린 아키텍처</h2>
+<p>클린 아키텍처도 밖에서 안으로 의존한다는 점은 같아요. 발표자가 꼽는 차이는 도메인 안쪽이에요. 도메인을 어떻게 정의할지까지 규격으로 만들었다는 거예요.</p>
+<p>동심원 가운데를 보면 도메인이 둘로 나뉘어 있어요. 맨 안쪽 Entities에는 규칙, 그 바깥 Use Cases에는 절차라는 이름표가 붙어 있어요. 이 둘을 합치면 앞에서 본 도메인이에요.</p>
+<figure>
+  <img src="assets/frame-1912.webp" alt="안쪽부터 Entities, Use Cases, Interface Adapters, Frameworks and Drivers로 이루어진 동심원. Entities에 규칙, Use Cases에 절차 이름표가 있다">
+  <figcaption>
+    바깥 두 겹은 앞에서 본 어댑터와 외부 도구예요. 새로 볼 곳은 안쪽 두 겹이에요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1152s" target="_blank" rel="noopener">영상 19:12에서 보기</a>
+  </figcaption>
+</figure>
+<p>닭 요리로 비유하면 이래요. 닭을 완전히 익힌다, 몇 도까지 올린다는 규칙이 엔티티예요. 주문을 받고 조리하고 포장하는 순서가 유스 케이스예요. 화면에서도 규칙 옆에는 닭과 온도계가 있고, 절차 쪽 원이 강조돼 있어요.</p>
+<figure>
+  <img src="assets/frame-1936.webp" alt="동심원에서 Use Cases만 강조되고 규칙 이름표 옆에 닭다리와 온도계 아이콘이 있는 그림">
+  <figcaption>
+    포장 순서를 바꿔도 닭을 익히는 온도는 바뀌지 않아요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1176s" target="_blank" rel="noopener">영상 19:36에서 보기</a>
+  </figcaption>
+</figure>
+<div class="table-scroll">
+  <table>
+    <thead><tr><th></th><th>엔티티</th><th>유스 케이스</th></tr></thead>
+    <tbody>
+      <tr><td>담는 것</td><td>규칙</td><td>절차</td></tr>
+      <tr><td>영어 이름</td><td>Enterprise Business Rules</td><td>Application Business Rules</td></tr>
+      <tr><td>닭 요리 비유</td><td>완전히 익힌다, 몇 도까지 올린다</td><td>주문받고, 조리하고, 포장한다</td></tr>
+      <tr><td>글 수정 예제</td><td><code>Post.canEdit()</code></td><td>찾기 → 권한 확인 → 유해 검사 → 저장</td></tr>
+    </tbody>
+  </table>
+</div>
+<h3>코드로 보면</h3>
+<p>엔티티인 <code>Post</code> 안에 수정할 수 있는지 판단하는 <code>canEdit()</code>이 들어 있어요. 관리자 모드면 관리자여야 하고, 아니면 글쓴이 본인이어야 해요. 앞에서는 서비스 함수 안에 풀어 썼던 조건이에요.</p>
+<figure>
+  <img src="assets/frame-2020.webp" alt="Entities 이름표가 붙은 Post 클래스 코드. canEdit 메서드 이름이 강조돼 있다">
+  <figcaption>
+    누가 고칠 수 있는지 묻는 규칙이 글 자신에게 있어요. 데이터베이스나 AI 업체 이름은 나오지 않아요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1220s" target="_blank" rel="noopener">영상 20:20에서 보기</a>
+  </figcaption>
+</figure>
+<p>유스 케이스는 순서만 다뤄요. 코드를 위에서 아래로 읽으면 글을 찾고, <code>post.canEdit()</code>에 묻고, <code>checker.isAllowed()</code>로 검사하고, 저장해요. 권한을 어떤 기준으로 판단하는지는 여기에 없어요.</p>
+<figure>
+  <img src="assets/frame-2026.webp" alt="Use Cases 이름표가 붙은 코드. findById, canEdit, isAllowed, update를 차례로 호출한다">
+  <figcaption>
+    질문만 하고 답은 안쪽에 맡겨요. 절차를 읽기도 쉬워져요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1226s" target="_blank" rel="noopener">영상 20:26에서 보기</a>
+  </figcaption>
+</figure>
+<p>이렇게 나누면 절차가 바뀌어도 규칙은 안전해요. 아래 그림에서 Use Cases 원은 빨갛게 변했지만, 그 안의 Entities는 그대로예요. 가장 중요한 규칙을 한 번 더 감싼 셈이에요.</p>
+<figure>
+  <img src="assets/frame-2100.webp" alt="동심원에서 Use Cases 원만 빨갛게 표시되고 가운데 Entities는 원래 색인 그림">
+  <figcaption>
+    화살표가 안쪽만 향하니 절차의 변화가 규칙까지 들어오지 못해요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1260s" target="_blank" rel="noopener">영상 21:00에서 보기</a>
+  </figcaption>
+</figure>
+<p>바깥의 Interface Adapters와 Frameworks &amp; Drivers에는 컨트롤러와 실제 프레임워크 같은 것이 들어가요. 발표자는 코드를 모르면 어려운 영역이라 깊이 다루지 않아요. 도메인에 영향을 주지 못하게 바깥으로 빼 둔 영역이라고만 이해하면 돼요.</p>
+</section>
+
+<section id="s7">
+  <a class="stamp" href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1289s" target="_blank" rel="noopener">21:29</a>
+  <h2>AI에게 맡겨도 되는 곳과 안 되는 곳</h2>
+<p>여기까지 온 이유는 AI와 일할 때 쓰기 위해서예요. 핵심은 도메인을 잘 정의해 두고, 바깥이 도메인에 의존하게 만드는 거예요.</p>
+<p>그림에서 로봇 팔이 AI예요. 도메인 상자에는 소켓이 있고, 바깥 부품이 거기에 꽂혀 있어요. 화살표도 도메인을 향하죠. AI는 바깥 부품을 마음껏 갈아 끼우되, 소켓 모양은 지켜야 해요.</p>
+<figure>
+  <img src="assets/frame-2159.webp" alt="로봇 팔 옆에 도메인 상자가 있고 두 부품이 소켓에 꽂혀 있으며 의존 화살표가 도메인을 향하는 그림">
+  <figcaption>
+    AI가 손대는 곳은 오른쪽 부품이에요. 도메인은 규격을 쥐고 있어요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1319s" target="_blank" rel="noopener">영상 21:59에서 보기</a>
+  </figcaption>
+</figure>
+<h3>좋은 에러와 나쁜 에러</h3>
+<p>규격이 안 맞으면 빌드에서 막혀요. 왼쪽 위에 타입·형태 불일치라고 뜨고, 빌드에서 실행으로 넘어가지 못해요. 사람이든 AI든 잘못된 걸 바로 알 수 있어요.</p>
+<figure>
+  <img src="assets/frame-2214.webp" alt="로봇 팔이 꽂으려던 부품이 도메인 소켓에 맞지 않아 타입·형태 불일치와 빌드 중단이 표시된 그림">
+  <figcaption>
+    실행해 보기 전에 멈춰요. 무엇이 어긋났는지도 함께 나와요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1334s" target="_blank" rel="noopener">영상 22:14에서 보기</a>
+  </figcaption>
+</figure>
+<p>가장 나쁜 경우는 반대예요. 빌드도 실행도 파란불인데 실제로 써 보면 안 되는 상황이죠. 그림의 단추 열두 개를 하나씩 눌러 보듯, 모든 기능을 직접 확인해야 찾을 수 있어요. 발표자는 레이어드 구조에서 이런 일이 생기기 쉽다고 봐요.</p>
+<figure>
+  <img src="assets/frame-2229.webp" alt="빌드와 실행이 모두 통과로 표시됐지만 로봇 팔이 단추 열두 개를 하나씩 눌러 보는 그림">
+  <figcaption>
+    타입이 맞다고 동작까지 맞는 건 아니에요. 이런 문제는 눌러 봐야 드러나요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1349s" target="_blank" rel="noopener">영상 22:29에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="note">
+  <span class="tag">참고</span>
+  <p>이 비교는 조금 나눠서 이해하면 좋아요. 앞의 레이어드 예제처럼 <code>update</code>의 모양이 바뀌는 문제는 타입 언어라면 레이어드에서도 빌드 때 잡혀요. 반대로 포트와 어댑터를 써도 모양은 맞고 판단만 틀린 코드는 빌드를 통과해요. 그런 부분은 테스트로 확인해야 해요.</p>
+</aside>
+<h3>하네스에 넣을 규칙</h3>
+<p>발표자가 권하는 순서는 세 단계예요. 개발자가 아니어도 따라 할 수 있게 설명해요.</p>
+<ol class="steps">
+  <li><b>도메인을 꼼꼼히 정의하고 직접 검수해요</b> — 글은 누가 고칠 수 있는지, 어떤 경우에 어떻게 돼야 하는지, 고친 뒤 무슨 일이 일어나야 하는지 적어요.</li>
+  <li><b>둥근 형태의 아키텍처로 짜게 해요</b> — 클린, 헥사고날, 어니언 중 하나로 코드를 쓰도록 AI에게 요구해요.</li>
+  <li><b>도메인 변경에는 허가나 리포트를 요구해요</b> — <span class="term" data-term="하네스" data-en="Harness" data-desc="AI가 일하는 환경과 규칙을 묶은 틀이에요. 무엇을 확인받고 어떤 검사를 통과해야 하는지 여기에 정해 둬요." data-g="12">하네스</span>에 규칙으로 넣어요. 무엇을 왜 어떻게 바꿨는지 개발자가 아닌 사람도 알 수 있게 설명하게 해요.</li>
+</ol>
+<p>화면 왼쪽의 카드에 무엇을, 왜, 어떻게가 적혀 있고, 그 아래에 허가 도장이 찍혀 있어요. 도메인인 <code>Post</code>를 바꿀 때 거쳐야 하는 문이에요.</p>
+<figure>
+  <img src="assets/frame-2314.webp" alt="무엇을, 왜, 어떻게가 적힌 카드와 허가 도장이 Post 도메인 상자 옆에 놓인 그림">
+  <figcaption>
+    사람은 이 카드만 읽으면 돼요. 바깥 코드의 모든 줄을 볼 필요가 줄어요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1394s" target="_blank" rel="noopener">영상 23:14에서 보기</a>
+  </figcaption>
+</figure>
+<p>두 종류의 변경이 어디로 흐르는지 정리하면 이래요. 도메인 변경은 사람에게 가고, 바깥 변경은 빌드가 걸러요.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 660 300" role="img" aria-label="AI의 변경을 도메인과 바깥으로 나눠 도메인은 사람이, 바깥은 빌드가 확인하는 흐름">
+    <defs><marker id="arrow-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+    <rect class="box" x="10" y="108" width="130" height="60" rx="10"/>
+    <text x="75" y="143" text-anchor="middle">AI가 코드를 수정</text>
+    <path class="line" d="M140 125 H165 V50 H196" marker-end="url(#arrow-flow)"/>
+    <path class="line" d="M140 151 H165 V190 H196" marker-end="url(#arrow-flow)"/>
+    <rect class="accent" x="200" y="18" width="180" height="64" rx="10"/>
+    <text x="290" y="45" text-anchor="middle">도메인을 바꿀 때</text>
+    <text class="sub" x="290" y="67" text-anchor="middle">허가 또는 리포트</text>
+    <path class="line" d="M380 50 H446" marker-end="url(#arrow-flow)"/>
+    <rect class="box" x="450" y="18" width="200" height="64" rx="10"/>
+    <text x="550" y="45" text-anchor="middle">사람이 확인</text>
+    <text class="sub" x="550" y="67" text-anchor="middle">무엇을 · 왜 · 어떻게</text>
+    <rect class="box" x="200" y="158" width="180" height="64" rx="10"/>
+    <text x="290" y="185" text-anchor="middle">바깥을 바꿀 때</text>
+    <text class="sub" x="290" y="207" text-anchor="middle">빌드가 규격을 확인</text>
+    <path class="line" d="M380 176 H415 V146 H446" marker-end="url(#arrow-flow)"/>
+    <path class="line" d="M380 204 H415 V246 H446" marker-end="url(#arrow-flow)"/>
+    <rect class="ok" x="450" y="118" width="200" height="56" rx="10"/>
+    <text x="550" y="151" text-anchor="middle">규격이 맞으면 통과</text>
+    <rect class="bad" x="450" y="216" width="200" height="60" rx="10"/>
+    <text x="550" y="241" text-anchor="middle">안 맞으면 빌드 에러</text>
+    <text class="sub" x="550" y="262" text-anchor="middle">AI가 원인을 바로 알아요</text>
+  </svg>
+  <figcaption>사람의 눈은 위쪽 길에만 써요. 영상이 말로 설명한 작업 방식을 그림으로 옮겼어요. <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1378s" target="_blank" rel="noopener">영상 22:58부터 보기</a></figcaption>
+</figure>
+<p>바깥을 바꾸다가 규격을 어기면 장면이 이렇게 바뀌어요. <code>Post</code>의 위쪽 소켓에서 빨간 부품이 빠져 있고, 실행 표시등은 꺼져 있어요. 되던 기능이 갑자기 안 되는 일이 쌓이기 전에 여기서 멈춰요.</p>
+<figure>
+  <img src="assets/frame-2329.webp" alt="Post 도메인의 위쪽 소켓에 맞지 않는 빨간 부품이 빠져 있고 실행 표시등이 꺼진 그림">
+  <figcaption>
+    잘못 만든 어댑터만 걸리고 도메인은 그대로예요.
+    <a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g&amp;t=1409s" target="_blank" rel="noopener">영상 23:29에서 보기</a>
+  </figcaption>
+</figure>
+<aside class="more">
+  <span class="tag">영상에 없는 보충 설명</span>
+  <p>Claude Code를 쓴다면 이 규칙을 부탁이 아니라 설정으로 걸 수 있어요. 도메인 코드가 <code>src/domain</code>에 있다고 하면, 프로젝트의 <code>.claude/settings.json</code>에 아래처럼 적어요. 그 폴더의 파일을 고치려 할 때마다 확인 창이 떠요.</p>
+<pre><code class="language-json">{
+  "permissions": {
+    "ask": ["Edit(/src/domain/**)"]
+  }
+}</code></pre>
+  <p>공식 문서는 이런 권한 규칙을 모델이 아니라 Claude Code가 강제한다고 설명해요. <code>CLAUDE.md</code>에 적은 지시는 모델이 하려는 일에 영향을 줄 뿐이에요. 다만 스크립트가 파일을 간접으로 고치는 경우까지 막아 주지는 않아요.</p>
+  <p class="cite">출처: <a href="https://code.claude.com/docs/en/permissions" target="_blank" rel="noopener">Claude Code 문서 — Permissions</a></p>
+</aside>
+<p>발표자는 건너뛴 내용이 많다고도 밝혀요. 아키텍처 하나마다 몇백 쪽짜리 책이 있을 만큼 깊은 주제예요. 세부 코드는 AI가 잘 써 주니, 실제로 써먹을 개념만 골라 설명했다고 해요.</p>
+</section>
+
+<section id="corrections">
+  <h2>자막 표기 바로잡기</h2>
+<aside class="note">
+  <span class="tag">자막 관련 참고</span>
+  <p>자동생성 자막이라 이름과 용어가 잘못 받아적힌 곳이 있어요. 영상에 박힌 자막과 화면의 코드를 보고 이렇게 바로잡았어요.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>자막 표기</th><th>실제</th><th>메모</th></tr></thead>
+    <tbody>
+      <tr><td>버설 게이트웨이, 벌설 AI 게이트웨이</td><td>Vercel AI Gateway</td><td></td></tr>
+      <tr><td>엔트로픽, 엔트로피</td><td>Anthropic</td><td></td></tr>
+      <tr><td>클라우드로 교체</td><td>Claude로 교체</td><td>16:20 부근, 문맥으로 바로잡았어요 (추정)</td></tr>
+      <tr><td>킴이</td><td>Kimi</td><td>중국 Moonshot AI의 모델</td></tr>
+      <tr><td>핵사고는</td><td>헥사고날</td><td></td></tr>
+      <tr><td>도메인의 보안 아키텍처</td><td>도메인 중심 아키텍처</td><td></td></tr>
+      <tr><td>타입 ORM</td><td>TypeORM</td><td></td></tr>
+      <tr><td>패치 슬래시 포스트 슬래시 42</td><td>PATCH /posts/42</td><td>화면의 요청 주소</td></tr>
+      <tr><td>세스</td><td>SaaS</td><td></td></tr>
+      <tr><td>있지 못합니다</td><td>알고 있지 못합니다</td><td></td></tr>
+      <tr><td>유리보수성</td><td>유지보수성</td><td></td></tr>
+      <tr><td>프로세저</td><td>프로시저(절차)</td><td>(추정)</td></tr>
+    </tbody>
+  </table></div>
+</aside>
+</section>
+</main>
+
+<div class="tail" id="glossary">
+  <h2>이 글에 나온 용어</h2>
+  <input class="g-filter" type="search" placeholder="용어 찾기" aria-label="용어 찾기">
+  <dl class="glossary">
+    <div class="g" id="g-3"><dt>도메인<span class="en">Domain</span></dt><dd>서비스가 다루는 핵심 개념과 규칙이 모인 영역이에요. 이 영상에서는 바깥 사정 때문에 바뀌면 안 되는 중심부를 가리켜요.</dd></div>
+    <div class="g" id="g-1"><dt>비즈니스 로직<span class="en">Business logic</span></dt><dd>서비스가 실제로 해야 하는 일과 규칙이에요. 글을 누가 고칠 수 있는지 정하는 코드가 여기에 들어가요.</dd></div>
+    <div class="g" id="g-8"><dt>빌드 타임 에러<span class="en">Build-time error</span></dt><dd>프로그램을 실행하기 전, 코드를 검사하고 변환하는 단계에서 나는 에러예요. 사용자가 만나기 전에 고칠 수 있어요.</dd></div>
+    <div class="g" id="g-4"><dt>스파게티 코드<span class="en">Spaghetti code</span></dt><dd>여러 부분이 복잡하게 얽혀서 한 곳을 고치면 어디가 깨질지 알기 어려운 코드예요.</dd></div>
+    <div class="g" id="g-9"><dt>엔티티<span class="en">Entity</span></dt><dd>클린 아키텍처의 맨 안쪽에서 가장 중요한 업무 규칙을 담는 객체예요. ORM에서 테이블과 짝을 이루는 엔티티와는 쓰임이 달라요.</dd></div>
+    <div class="g" id="g-10"><dt>유스 케이스<span class="en">Use case</span></dt><dd>사용자가 원하는 일 하나를 끝내기까지의 절차를 담은 코드예요. 규칙 판단은 엔티티에 맡기고 순서를 챙겨요.</dd></div>
+    <div class="g" id="g-2"><dt>의존성<span class="en">Dependency</span></dt><dd>어떤 코드가 다른 코드를 알고 불러 써야만 동작하는 관계예요. 불리는 쪽이 바뀌면 부르는 쪽도 고쳐야 할 수 있어요.</dd></div>
+    <div class="g" id="g-6"><dt>인터페이스<span class="en">Interface</span></dt><dd>무엇을 받고 무엇을 돌려줄지만 정한 약속이에요. 실제 동작은 이 약속을 구현하는 클래스가 채워요.</dd></div>
+    <div class="g" id="g-7"><dt>포트 앤 어댑터 패턴<span class="en">Ports and Adapters</span></dt><dd>안쪽이 연결 규격(포트)을 정하고, 바깥 기술마다 그 규격에 맞추는 코드(어댑터)를 두는 방식이에요. 헥사고날 아키텍처의 다른 이름이기도 해요.</dd></div>
+    <div class="g" id="g-12"><dt>하네스<span class="en">Harness</span></dt><dd>AI가 일하는 환경과 규칙을 묶은 틀이에요. 무엇을 확인받고 어떤 검사를 통과해야 하는지 여기에 정해 둬요.</dd></div>
+    <div class="g"><dt>AI</dt><dd>Artificial Intelligence</dd></div>
+    <div class="g" id="g-11"><dt>AI 게이트웨이<span class="en">AI gateway</span></dt><dd>앱과 여러 AI 업체 사이에서 요청을 대신 전달하는 서비스예요. 앱은 같은 방식으로 부르고 뒤의 모델만 바꿀 수 있어요.</dd></div>
+    <div class="g"><dt>API</dt><dd>Application Programming Interface</dd></div>
+    <div class="g"><dt>DIP</dt><dd>Dependency Inversion Principle</dd></div>
+    <div class="g"><dt>JSON</dt><dd>JavaScript Object Notation</dd></div>
+    <div class="g"><dt>MSA</dt><dd>Microservice Architecture</dd></div>
+    <div class="g" id="g-5"><dt>ORM<span class="en">Object-Relational Mapping</span></dt><dd>데이터베이스의 표를 코드 속 객체처럼 다루게 해 주는 도구예요. SQL을 직접 쓰는 일을 줄여 줘요.</dd></div>
+    <div class="g"><dt>SQL</dt><dd>Structured Query Language</dd></div>
+  </dl>
+</div>
+
+<div class="tail" id="sources">
+  <h2>참고한 곳</h2>
+  <ol>
+    <li id="src-1"><a href="https://www.youtube.com/watch?v=gP7l-Q3xW-g" target="_blank" rel="noopener">원본 영상 — 코드팩토리</a></li>
+    <li id="src-2"><a href="https://alistair.cockburn.us/hexagonal-architecture/" target="_blank" rel="noopener">Alistair Cockburn — Hexagonal Architecture (2005)</a></li>
+    <li id="src-3"><a href="https://jeffreypalermo.com/2008/07/the-onion-architecture-part-1/" target="_blank" rel="noopener">Jeffrey Palermo — The Onion Architecture: part 1 (2008)</a></li>
+    <li id="src-4"><a href="https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html" target="_blank" rel="noopener">Robert C. Martin — The Clean Architecture (2012)</a></li>
+    <li id="src-5"><a href="https://martinfowler.com/bliki/PresentationDomainDataLayering.html" target="_blank" rel="noopener">Martin Fowler — Presentation Domain Data Layering</a></li>
+    <li id="src-6"><a href="https://www.typescriptlang.org/tsconfig/noEmitOnError.html" target="_blank" rel="noopener">TypeScript — noEmitOnError</a></li>
+    <li id="src-7"><a href="https://www.typescriptlang.org/docs/handbook/2/basic-types.html" target="_blank" rel="noopener">TypeScript Handbook — The Basics</a></li>
+    <li id="src-8"><a href="https://docs.nestjs.com/fundamentals/custom-providers" target="_blank" rel="noopener">NestJS 문서 — Custom providers</a></li>
+    <li id="src-9"><a href="https://developers.openai.com/api/docs/guides/moderation" target="_blank" rel="noopener">OpenAI 문서 — Moderation</a></li>
+    <li id="src-10"><a href="https://platform.claude.com/docs/en/about-claude/use-case-guides/content-moderation" target="_blank" rel="noopener">Claude 문서 — Content moderation</a></li>
+    <li id="src-11"><a href="https://code.claude.com/docs/en/permissions" target="_blank" rel="noopener">Claude Code 문서 — Permissions</a></li>
+    <li id="src-12"><a href="https://docs.python.org/3/faq/general.html" target="_blank" rel="noopener">Python 공식 문서 — General Python FAQ</a></li>
+  </ol>
+</div>
+
+<footer>2026년 12월 12일에 이 영상을 보고 정리했어요. 원본은 코드팩토리 채널에 있어요.</footer>
+
+</div>
+
+<div id="tip" role="dialog" aria-live="polite"></div>
+<button type="button" id="jump-back" hidden>↩ 읽던 곳으로</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script type="module">
+  // Mermaid 다이어그램: 라이트/다크 테마를 시스템 설정에 맞춘다. 오프라인이면 소스가 그대로 보인다.
+  if (document.querySelector('pre.mermaid')) {
+    try {
+      const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+      await mermaid.run({ querySelector: 'pre.mermaid' });
+    } catch (e) { console.warn('mermaid unavailable', e); }
+  }
+</script>
+<script>
+(function () {
+  // ── 코드 하이라이트 ─────────────────────────────────
+  if (window.hljs) document.querySelectorAll('pre code[class^="language-"]').forEach(function (b) { hljs.highlightElement(b); });
+
+  // ── 용어 팝업 ───────────────────────────────────────
+  // 탭·클릭하면 카드가 고정되고, 바깥을 누르거나 Esc 로 닫혀요.
+  // 마우스는 올리기만 해도 미리 보여요(터치에서 생기는 가짜 hover 는 무시해요).
+  var tip = document.getElementById('tip');
+  var open = null, pinned = false, hideTimer = null;
+
+  function place(el) {
+    var r = el.getBoundingClientRect();
+    tip.style.left = '0px'; tip.style.top = '0px';
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), vw - tw - 12);
+    var top = r.bottom + 8;
+    if (top + th > vh - 12) top = Math.max(12, r.top - th - 8);
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function show(el) {
+    clearTimeout(hideTimer);
+    var desc = el.getAttribute('data-desc');
+    if (!desc) return;
+    if (open && open !== el) open.classList.remove('open');
+    tip.innerHTML = '';
+    var tt = document.createElement('span'); tt.className = 'tt';
+    tt.textContent = el.getAttribute('data-term') || el.textContent; tip.appendChild(tt);
+    var en = el.getAttribute('data-en');
+    if (en) { var te = document.createElement('span'); te.className = 'te'; te.textContent = en; tip.appendChild(te); }
+    tip.appendChild(document.createTextNode(desc));
+    var g = el.getAttribute('data-g');
+    if (g) {
+      tip.appendChild(document.createElement('br'));
+      var a = document.createElement('a'); a.className = 'go'; a.href = '#g-' + g; a.textContent = '용어 모음에서 보기 ↓';
+      tip.appendChild(a);
+    }
+    tip.classList.add('on'); el.classList.add('open'); open = el; place(el);
+  }
+  function hide(force) {
+    if (pinned && !force) return;
+    pinned = false;
+    if (open) open.classList.remove('open');
+    open = null; tip.classList.remove('on');
+  }
+
+  document.querySelectorAll('.term').forEach(function (el) {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && !pinned) show(el); });
+    el.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'mouse' && !pinned) hideTimer = setTimeout(function () { hide(); }, 150);
+    });
+    el.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (pinned && open === el) return hide(true);
+      show(el); pinned = true;
+    });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
+  });
+  tip.addEventListener('pointerenter', function () { clearTimeout(hideTimer); });
+  tip.addEventListener('pointerleave', function () { if (!pinned) hideTimer = setTimeout(function () { hide(); }, 150); });
+  tip.addEventListener('click', function (e) { e.stopPropagation(); if (e.target.tagName === 'A') hide(true); });
+  document.addEventListener('click', function () { hide(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(true); });
+  window.addEventListener('scroll', function () { if (open) place(open); }, { passive: true });
+  window.addEventListener('resize', function () { if (open) place(open); });
+
+  // ── 용어 찾기 ───────────────────────────────────────
+  var gf = document.querySelector('.g-filter');
+  if (gf) gf.addEventListener('input', function () {
+    var q = gf.value.trim().toLowerCase();
+    document.querySelectorAll('dl.glossary .g').forEach(function (it) {
+      it.hidden = !!q && it.textContent.toLowerCase().indexOf(q) < 0;
+    });
+  });
+
+  // ── 긴 표의 머리글 띄우기 ─────────────────────────────
+  // 표가 화면 높이보다 길면, 머리글이 화면 위로 지나간 뒤에도 복제본이 위에 붙어 있어요.
+  // 가로로 스크롤되는 표는 복제본도 같이 움직여요.
+  document.querySelectorAll('.table-scroll').forEach(function (box) {
+    var table = box.querySelector('table'), head = table && table.tHead;
+    if (!head) return;
+    var bar = document.createElement('div'); bar.className = 'thead-float'; bar.hidden = true;
+    bar.setAttribute('aria-hidden', 'true');
+    var copy = document.createElement('table'); copy.appendChild(head.cloneNode(true));
+    bar.appendChild(copy); document.body.appendChild(bar);
+    function size() {
+      var r = box.getBoundingClientRect(), cs = getComputedStyle(table);
+      bar.style.left = r.left + 'px'; bar.style.width = box.clientWidth + 'px';
+      copy.style.width = table.offsetWidth + 'px'; copy.style.fontSize = cs.fontSize;
+      var src = head.rows[0].cells, dst = copy.tHead.rows[0].cells;
+      for (var i = 0; i < src.length && i < dst.length; i++) {
+        dst[i].style.width = src[i].getBoundingClientRect().width + 'px';
+        dst[i].style.padding = getComputedStyle(src[i]).padding;
+      }
+    }
+    function update() {
+      var r = table.getBoundingClientRect(), h = head.offsetHeight;
+      var on = table.offsetHeight > window.innerHeight && r.top < 0 && r.bottom > h * 2;
+      if (on && bar.hidden) size();
+      bar.hidden = !on;
+      if (on) copy.style.transform = 'translateX(' + (-box.scrollLeft) + 'px)';
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', function () { if (!bar.hidden) size(); update(); });
+    box.addEventListener('scroll', update, { passive: true });
+    update();
+  });
+
+  // ── 목차: 지금 읽는 절을 파란색으로 ───────────────────
+  // 화면 위쪽 40% 선을 지난 마지막 절이 '지금 읽는 절'이에요.
+  var toc = document.querySelector('nav.toc');
+  var spy = [].slice.call(document.querySelectorAll('nav.toc a[href^="#"]')).map(function (a) {
+    return { a: a, el: document.getElementById(a.getAttribute('href').slice(1)) };
+  }).filter(function (x) { return x.el; });
+  var current = null, ticking = false;
+  function markToc() {
+    ticking = false;
+    var line = window.innerHeight * 0.4, cur = null;
+    for (var i = 0; i < spy.length; i++) {
+      if (spy[i].el.getBoundingClientRect().top <= line) cur = spy[i]; else break;
+    }
+    var de = document.documentElement;
+    if (spy.length && window.scrollY + window.innerHeight >= de.scrollHeight - 4) cur = spy[spy.length - 1];
+    if (cur === current) return;
+    if (current) { current.a.classList.remove('active'); current.a.removeAttribute('aria-current'); }
+    current = cur;
+    if (!cur) return;
+    cur.a.classList.add('active'); cur.a.setAttribute('aria-current', 'location');
+    // 떠 있는 목차가 길면 지금 항목이 보이도록 목차 안에서만 굴려요.
+    if (toc && getComputedStyle(toc).position === 'fixed') {
+      var t = cur.a.offsetTop, h = toc.clientHeight;
+      if (t < toc.scrollTop + 40 || t > toc.scrollTop + h - 40) toc.scrollTop = t - h / 2;
+    }
+  }
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(markToc); }
+  }, { passive: true });
+  window.addEventListener('resize', markToc);
+  markToc();
+
+  // ── 페이지 안 이동: 주소에 #이 남고, 뒤로 가기로 읽던 자리에 돌아와요 ──
+  // 건너뛰기 전 위치를 지금 기록에 적어 두고(replaceState), 새 기록을 쌓아요(pushState).
+  // 앱 화면처럼 뒤로 가기가 안 먹는 곳을 위해 '읽던 곳으로' 버튼도 띄워요.
+  var back = document.getElementById('jump-back');
+  var returnY = null, pushed = false;
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  function flash(el) {
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 2400);
+  }
+  function go(id, smooth) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    el.scrollIntoView({ block: el.tagName === 'SECTION' || el.classList.contains('tail') ? 'start' : 'center',
+      behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+    return el;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    if (!id || !document.getElementById(id)) return;
+    e.preventDefault();
+    var fromToc = !!a.closest('nav.toc');
+    var y = window.scrollY;
+    try {
+      history.replaceState({ y: y }, '');
+      history.pushState({ to: id }, '', '#' + id);
+      pushed = true;
+    } catch (err) { pushed = false; }
+    var el = go(id, fromToc);
+    if (!fromToc) {
+      returnY = y;
+      if (el && el.tagName !== 'SECTION' && !el.classList.contains('tail')) flash(el);
+      back.hidden = false;
+    }
+  }, true);
+  back.addEventListener('click', function () {
+    if (pushed) history.back();
+    else if (returnY !== null) { window.scrollTo(0, returnY); back.hidden = true; returnY = null; }
+  });
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || {};
+    if (typeof st.y === 'number') {
+      window.scrollTo(0, st.y);
+      back.hidden = true; returnY = null;
+    } else if (st.to) {
+      var el = go(st.to, false); if (el) flash(el);
+    } else if (location.hash.length > 1) {
+      go(decodeURIComponent(location.hash.slice(1)), false);
+    } else if (returnY !== null) {
+      window.scrollTo(0, returnY); back.hidden = true; returnY = null;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
