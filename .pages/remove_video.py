@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Delete one digested video: its folder and every entry in .pages/*.json, then rebuild the home.
+"""Delete one digested video: move its folder to .local/removed/ (transcript and summary are not in git), drop every
+entry in .pages/*.json, then rebuild the home.
 
   python3 .pages/remove_video.py "<제목 일부 또는 폴더 이름>"         # list matches only
   python3 .pages/remove_video.py "<제목 일부 또는 폴더 이름>" --yes   # delete when exactly one matches
@@ -12,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import unicodedata
 from collections import OrderedDict
 from pathlib import Path
@@ -62,7 +64,9 @@ def main():
         return
 
     name, folder, _ = hits[0]
-    shutil.rmtree(folder)
+    removed = ROOT / ".local" / "removed" / f"{time.strftime('%Y%m%d-%H%M%S')}-{folder.name}"
+    removed.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(folder, removed)
 
     p, cats = load("categories.json")
     def prune(node):
@@ -102,7 +106,7 @@ def main():
             print(f"note: 합본 {gj.parent.name} uses this video; drop it from guide.json and its sections, "
                   f"then rerun .pages/build_guide.py {gj.parent.name}")
 
-    print(f"deleted: {name}", flush=True)
+    print(f"deleted: {name} (kept in {removed.relative_to(ROOT)})", flush=True)
     subprocess.run([sys.executable, str(HERE / "build_home.py")], check=True)
 
 
